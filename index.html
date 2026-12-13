@@ -103,6 +103,12 @@ body{--beat-color:#ffd166;--beat-glow:#ffd16633;--beat-pulse:0;--seek-fill:0%}
 #seek::-webkit-slider-thumb{appearance:none;width:17px;height:17px;border-radius:50%;background:var(--beat-color);box-shadow:0 0 calc(4px + 12px * var(--beat-pulse)) var(--beat-color)}
 #seek::-moz-range-thumb{width:17px;height:17px;border:0;border-radius:50%;background:var(--beat-color);box-shadow:0 0 10px var(--beat-glow)}
 #vinyl{box-shadow:0 0 calc(10px + 20px * var(--beat-pulse)) var(--beat-glow)}
+
+body.orbit #bg[src]{filter:blur(9px) brightness(.43) saturate(1.55)}
+body.orbit #clock{top:8vh;text-shadow:0 0 24px #ffffff38}
+body.orbit #clock #time{color:#fff;font-weight:200;letter-spacing:-.065em}
+body.orbit #date{color:#fff;opacity:.85;font-size:1.8vh}
+body.orbit::after{box-shadow:inset 0 0 8px var(--beat-color,#f25),inset 0 0 38px #0008}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
 </head>
@@ -394,7 +400,7 @@ renderQueue();
 const orbitModes=['orbit','galaxy','saturn','infinity','flower','pulse','dna'];
 function drawOrbit(now, cur) {
   const cx=innerWidth*.52, cy=innerHeight*(innerWidth<=700?.38:.58);
-  const phase=reduced.matches?0:now/7000;
+  const phase=reduced.matches?0:now/4200;
   const li=lyricIndex(now,lines);
   const period=60000/Math.max(40,Math.min(240,Number(bpmInput.value)||100));
   const group=li>=0?li:Math.max(0,Math.floor(now/(period*8)));
@@ -422,12 +428,12 @@ function drawOrbit(now, cur) {
   const at=(u,ring=0,mix=t,energy=burst)=>{
     const a=orbitShape(previous,u,ring),b=orbitShape(mode,u,ring);
     const x=a[0]+(b[0]-a[0])*mix,y=a[1]+(b[1]-a[1])*mix;
-    const angle=energy*.65, scale=R*(1+energy*.13);
+    const angle=energy*.65+Math.sin(phase*.35)*.24+ring*.19, scale=R*(1+energy*.13);
     return [cx+scale*(x*Math.cos(angle)-y*Math.sin(angle)),cy+scale*(x*Math.sin(angle)+y*Math.cos(angle))];
   };
   const line = c.createLinearGradient(cx - R, cy, cx + R, cy);
   line.addColorStop(0, beatColor); line.addColorStop(1, colors[1]);
-  c.strokeStyle = line; c.shadowColor = colors[0]; c.shadowBlur = 10+pulse*18; c.lineWidth = 1.7+pulse*1.5;
+  c.strokeStyle = line; c.shadowColor = colors[0]; c.shadowBlur = 10+pulse*18; c.lineWidth = .85+pulse*.9;
   if(burst>.001){
     c.save();
     for(let j=5;j>=1;j--){
@@ -452,18 +458,29 @@ function drawOrbit(now, cur) {
     for(let n=0;n<=240;n++)c.lineTo(...at(n/240*Math.PI*2,ring));c.stroke();
   }
   c.globalAlpha=1;
-  c.beginPath();
-  for (let x = 0; x <= innerWidth; x += 8) {
-    const wave = Math.abs(Math.sin(x * .021 + now * .004) * Math.sin(x * .007 - now * .002));
-    c.lineTo(x, innerHeight - 14 - wave * innerHeight * (playing ? .07 : .01) * (1 + pulse * .5));
+  const floor=innerHeight-9;
+  c.beginPath();c.moveTo(0,floor);
+  for(let x=0;x<=innerWidth+5;x+=5){
+    const envelope=Math.pow(Math.abs(Math.sin(x*.009+now*.0011)*Math.cos(x*.003-now*.0017)),2);
+    const ripple=.55+.45*Math.sin(x*.032-now*.004);
+    c.lineTo(x,floor-3-envelope*ripple*innerHeight*(playing?.045+pulse*.045:.006));
   }
-  c.stroke();
+  c.stroke();c.lineTo(innerWidth,floor);c.closePath();
+  const wash=c.createLinearGradient(0,floor-innerHeight*.09,0,floor);
+  wash.addColorStop(0,beatColor);wash.addColorStop(1,'transparent');
+  c.fillStyle=wash;c.globalAlpha=.25;c.fill();c.globalAlpha=1;
+  c.strokeStyle=line;c.lineWidth=.7;
+  for(let i=Math.max(1,cur-4);i<=cur;i++){
+    const a=at(((i-1)*.9+phase*.4)%(Math.PI*2)),b=at((i*.9+phase*.4)%(Math.PI*2));
+    c.globalAlpha=.24;c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke();
+  }
+  c.globalAlpha=1;
   c.textAlign = 'center'; c.fillStyle = beatColor; c.shadowColor = beatColor;
   for (let i = Math.max(0, cur - 4); i <= cur; i++) {
     const on = i === cur, grow = on ? ease((now - words[i].ms) / 350) : 1;
-    const [x, y] = at((i * .9) % (Math.PI*2));
+    const [x, y] = at((i * .9 + phase*.4) % (Math.PI*2));
     c.globalAlpha = (1 - (cur - i) * .18) * grow;
-    c.font = `${on ? 700 : 500} ${on ? 18 + grow * 20 + pulse * 4 : 16}px system-ui`;
+    c.font = `${on ? 700 : 500} ${on ? 16 + grow * 15 + pulse * 4 : 13}px system-ui`;
     c.beginPath(); c.arc(x, y, on ? 6 + pulse * 3 : 3, 0, 7); c.fill();
     c.fillText(words[i].text, x, y - 16);
   }

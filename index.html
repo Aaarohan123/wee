@@ -151,7 +151,7 @@ header button:hover,#panel button:hover,#settings select:hover{transform:transla
 @keyframes pop{from{opacity:0;transform:translateY(-12px) scale(.96)}}
 @media(prefers-reduced-motion:reduce){#settings{animation:none!important}header button,#panel button{transition:none}}
 </style>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=Inter:wght@200;400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Lilita+One&family=Inter:wght@200;400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
 <body class="paused">
 <header>
@@ -917,7 +917,7 @@ function tick() {
 <script>
 // Studio 4: four extra styles, style crossfade, shortcuts, screen wake lock.
 (() => {
-  const mine = { karaoke: 'Karaoke Sweep', synth: 'Synthwave Horizon', liquid: 'Liquid Color', warp: 'Star Warp' };
+  const mine = { karaoke: 'Karaoke Sweep', synth: 'Synthwave Horizon', liquid: 'Liquid Color', warp: 'Star Warp', cloud: 'Cloud Pop', paper: 'Paper Story', ribbon2: 'Wave Ribbon', lens: 'Dark Lens' };
   const select = $('style'), TAU = Math.PI * 2;
   for (const [v, name] of Object.entries(mine)) select.add(new Option(name, v));
   if (mine[load('style')]) setStyle(load('style'));
@@ -935,7 +935,114 @@ function tick() {
     text(words[cur].text, W / 2, y + (1 - t) * 30, Math.min(W * .14, H * .16) * lyricScale(), W * .9);
     c.globalAlpha = 1; c.shadowBlur = 0;
   }
+  // The words of the current line ride a curve, with the sung word kept in the middle.
+  function along(now, cur, W, H, lens) {
+    const img = $('art'), S = Math.min(W, H), cy = H * layout.lyricY / 100, t = reduced.matches ? 0 : now / 700;
+    if (!lens && img.complete && img.naturalWidth) {
+      const d = Math.max(W, H); c.globalAlpha = .4; c.drawImage(img, (W - d) / 2, (H - d) / 2, d, d); c.globalAlpha = 1;
+    }
+    if (lens) {
+      const g = c.createRadialGradient(W / 2, cy, S * .1, W / 2, cy, S * .52);
+      g.addColorStop(0, '#000'); g.addColorStop(.72, '#05050a'); g.addColorStop(.8, '#8d86b055'); g.addColorStop(1, '#2a2638');
+      c.fillStyle = g; c.fillRect(0, 0, W, H);
+    }
+    const curve = x => cy + (lens ? ((x - W / 2) / W) ** 2 * H * .5 : Math.sin(x / W * 9 + t) * H * .045);
+    if (!lens) for (let k = 0; k < 3; k++) {
+      c.strokeStyle = '#fff'; c.globalAlpha = .8 - k * .3; c.lineWidth = 3 - k; c.shadowColor = '#fff'; c.shadowBlur = 14;
+      c.beginPath(); for (let x = 0; x <= W; x += 10) c.lineTo(x, curve(x) + 18 + k * 9 + Math.sin(x / 90 - t) * k * 6); c.stroke();
+    }
+    c.globalAlpha = 1; c.shadowBlur = 0;
+    if (cur < 0) return;
+    const big = S * .11 * lyricScale(), small = big * .48, gap = small * .5;
+    const list = [];
+    for (let i = Math.max(0, cur - 5); i <= Math.min(words.length - 1, cur + 5); i++) {
+      c.font = `800 ${i === cur ? big : small}px Inter,system-ui`;
+      list.push({ i, w: c.measureText(words[i].text).width });
+    }
+    const slide = reduced.matches ? 1 : silky((now - words[cur].ms) / 300);
+    const at = list.findIndex(o => o.i === cur), mid = list[at], prev = list[at - 1];
+    let x = W / 2 - mid.w / 2 + (1 - slide) * (prev ? (mid.w + prev.w) / 2 + gap : 0);
+    for (let n = 0; n < at; n++) x -= list[n].w + gap;
+    c.textAlign = 'left'; c.fillStyle = '#fff';
+    for (const o of list) {
+      const on = o.i === cur, m = x + o.w / 2;
+      c.save(); c.translate(m, curve(m)); c.rotate(Math.atan((curve(m + 5) - curve(m - 5)) / 10));
+      c.font = `800 ${on ? big : small}px Inter,system-ui`;
+      c.globalAlpha = on ? 1 : Math.max(.08, .65 - Math.abs(o.i - cur) * .12);
+      c.shadowColor = '#fff'; c.shadowBlur = on ? 18 : 0;
+      c.fillText(words[o.i].text, -o.w / 2, 0); c.restore();
+      x += o.w + gap;
+    }
+  }
   const scenes = {
+    cloud(now, cur, W, H) {
+      const li = Math.max(0, lyricIndex(now, lines)), t = reduced.matches ? 0 : now / 1000, S = Math.min(W, H);
+      const band = li % 4 === 3;
+      c.fillStyle = '#050505'; c.fillRect(0, 0, W, H);
+      if (band) {
+        c.save(); c.translate(W / 2, H / 2); c.rotate(li % 8 === 3 ? .1 : -.1);
+        c.fillStyle = '#fff'; c.fillRect(-W, -H * .2, W * 2, H * .4); c.restore();
+      } else {
+        const moon = c.createRadialGradient(W * .68, H * .22, 0, W * .72, H * .28, S * .34);
+        moon.addColorStop(0, '#f6e9fb'); moon.addColorStop(.8, '#8d7896'); moon.addColorStop(1, '#8d789600');
+        c.fillStyle = moon; c.fillRect(0, 0, W, H);
+        for (let i = 0; i < 34; i++) {
+          const x = ((rand(i) * W + t * (8 + rand(i + 3) * 22)) % (W + S)) - S / 2;
+          const y = H * (rand(i + 7) < .5 ? rand(i + 9) * .25 : .7 + rand(i + 9) * .35), r = S * (.1 + rand(i + 1) * .2);
+          const g = c.createRadialGradient(x, y, 0, x, y, r);
+          g.addColorStop(0, '#ffffff70'); g.addColorStop(1, '#ffffff00');
+          c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
+        }
+      }
+      if (cur < 0) return;
+      const age = reduced.matches ? 1 : ease((now - words[cur].ms) / 260);
+      c.translate(W / 2, H * layout.lyricY / 100);
+      c.rotate((cur % 2 ? .06 : -.06)); const z = 1.5 - .5 * age; c.scale(z, z);
+      let size = S * .2 * lyricScale(); const str = words[cur].text.toUpperCase();
+      c.font = `${size}px "Lilita One",system-ui`; size *= Math.min(1, W * .86 / Math.max(1, c.measureText(str).width));
+      c.font = `${size}px "Lilita One",system-ui`; c.globalAlpha = age;
+      c.fillStyle = '#7a3a80'; c.fillText(str, size * .04, size * .06);
+      c.shadowColor = '#ff7be5'; c.shadowBlur = 30; c.fillStyle = '#ffb6f0'; c.fillText(str, 0, 0);
+    },
+    paper(now, cur, W, H) {
+      const li = Math.max(0, lyricIndex(now, lines)), k = li % 4, S = Math.min(W, H);
+      const blue = '#4f7196', enterT = reduced.matches ? 1 : ease((now - (lines[li]?.ms ?? 0)) / 600);
+      c.fillStyle = ['#e9e1d4', '#4c6e93', '#f1ebdf', '#fbfbf9'][k]; c.fillRect(0, 0, W, H);
+      const flower = (x, y, r, n, petal, mid) => {
+        c.save(); c.translate(x, y); c.rotate(reduced.matches ? 0 : now / 5000); c.fillStyle = petal;
+        for (let i = 0; i < n; i++) { c.rotate(Math.PI * 2 / n); c.beginPath(); c.ellipse(0, r * .6, r * .24, r * .55, 0, 0, 7); c.fill(); }
+        c.fillStyle = mid; c.beginPath(); c.arc(0, 0, r * .34, 0, 7); c.fill(); c.restore();
+      };
+      if (k === 0) for (let i = 0; i < 9; i++) flower(W * (.66 + rand(i) * .34), H * rand(i + 4) * .28, S * .045, 5, '#eaa0b4', '#b9536f');
+      if (k === 2) for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) flower(W * x, H * y, S * .16, 14, '#efb73e', '#6b4a24');
+      if (k === 1) {
+        const img = $('art');
+        for (const [x, y, a, r] of [[.17, .3, -.18, .24], [.83, .68, .14, .17]]) {
+          c.save(); c.translate(W * x, H * y + (1 - enterT) * 60); c.rotate(a);
+          const d = S * r; c.fillStyle = '#fffdf6'; c.shadowColor = '#0005'; c.shadowBlur = 20;
+          c.fillRect(-d / 2 - 10, -d / 2 - 10, d + 20, d + 46); c.shadowBlur = 0;
+          if (img.complete && img.naturalWidth) c.drawImage(img, -d / 2, -d / 2, d, d);
+          c.restore();
+        }
+      }
+      if (k === 3) {
+        c.fillStyle = '#c6c9d0';
+        for (let i = 0; i < 70; i++) { const h = H * (.01 + rand(i) * .06) * (1 + beatPulse * .7); c.fillRect(W * (.2 + i * .0086), H * .78 - h / 2, 3, h); }
+      }
+      if (cur < 0) return;
+      const str = words[cur].text; let size = S * .16 * lyricScale();
+      c.font = `600 ${size}px "Instrument Serif",Georgia,serif`; size *= Math.min(1, W * .7 / Math.max(1, c.measureText(str).width));
+      c.font = `600 ${size}px "Instrument Serif",Georgia,serif`; c.textAlign = 'left';
+      c.fillStyle = k === 1 ? '#fff' : blue;
+      let x = W / 2 - c.measureText(str).width / 2;
+      [...str].forEach((ch, i) => {
+        const a = reduced.matches ? 1 : ease((now - words[cur].ms - i * 35) / 240);
+        c.globalAlpha = a; c.fillText(ch, x, H * layout.lyricY / 100 + (1 - a) * -size * .5);
+        x += c.measureText(ch).width;
+      });
+    },
+    ribbon2(now, cur, W, H) { along(now, cur, W, H, false); },
+    lens(now, cur, W, H) { along(now, cur, W, H, true); },
     karaoke(now, cur, W, H) {
       const li = lyricIndex(now, lines), size = Math.min(W * .06, H * .08) * lyricScale();
       const y = H * layout.lyricY / 100;
@@ -1022,6 +1129,7 @@ function tick() {
       scene(now, lyricIndex(now, words), W, H);
       c.restore();
     } else original(now);
+    document.body.classList.toggle('hide-clock', !$('clockVisible').checked || ['cloud', 'paper'].includes(select.value));
     const fade = 1 - (performance.now() - fadeFrom) / 600;
     if (fade > 0 && ghost.width && !reduced.matches) {
       c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = fade * fade;
@@ -1062,7 +1170,7 @@ function tick() {
     const power = reduced.matches ? 0 : Number($('intensity').value) / 100;
     for (const [e, w, h] of [[bloom, W >> 2, H >> 2], [fxc, W, H]]) if (e.width !== w || e.height !== h) { e.width = w; e.height = h; }
     b.clearRect(0, 0, bloom.width, bloom.height); f.clearRect(0, 0, W, H);
-    bloom.style.opacity = power * (.35 + beatPulse * .25);
+    bloom.style.opacity = ($('style').value === 'paper' ? 0 : 1) * power * (.35 + beatPulse * .25);
     if (!power) return;
     if (sky.width) b.drawImage(sky, 0, 0, bloom.width, bloom.height);
     const cur = lyricIndex(now, words), li = lyricIndex(now, lines);

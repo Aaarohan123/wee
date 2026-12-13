@@ -448,16 +448,37 @@ function drawWordFlow(now,cur){
 }
 
 function drawFullKinetic(now,cur){
- const W=innerWidth,H=innerHeight,quiet=reduced.matches,fx=quiet?0:Number($('intensity').value)/100,b=beatPulse*fx;
- const t=quiet?0:now/1000,li=lyricIndex(now,lines),hue=((Math.max(0,li)*37)%360);
- c.save(); const g=c.createRadialGradient(W*(.5+.2*Math.sin(t*.35)),H*.48,0,W*.5,H*.5,Math.max(W,H));
- g.addColorStop(0,`hsl(${hue} 45% 19%)`);g.addColorStop(1,'#080910');c.fillStyle=g;c.fillRect(0,0,W,H);
- for(let j=0;j<9;j++){const q=(j/9+t*.12)%1;c.strokeStyle=`hsla(${hue+40} 85% 70% / ${(1-q)*.12*fx})`;c.lineWidth=2+b*4;c.strokeRect(W*.5-W*q*.8,H*.5-H*q*.8,W*q*1.6,H*q*1.6);}
+ const W=innerWidth,H=innerHeight,quiet=reduced.matches,fx=quiet?0:Number($('intensity').value)/100;
+ const t=quiet?0:now/1000;
+ c.save();
+ const g=c.createRadialGradient(W*(.5+.12*Math.sin(t*.25)),H*.55,0,W*.5,H*.5,Math.max(W,H)*.8);
+ g.addColorStop(0,'#ffffff0b');g.addColorStop(1,'#08091088');c.fillStyle=g;c.fillRect(0,0,W,H);
  if(cur<0){c.restore();return;}
- const age=Math.max(0,now-words[cur].ms),span=Math.max(90,(words[cur+1]?.ms??words[cur].ms+600)-words[cur].ms),u=quiet?1:Math.min(1,age/Math.min(420,span)),p=u*u*(3-2*u);
- const slots=[ [.5,.57, .46, .94,1], [.25,.25,.19,.45,.78], [.76,.12,.12,.40,.48], [.78,.83,.10,.36,.28], [.20,.87,.07,.32,0] ];
+ const clamp=x=>Math.max(0,Math.min(1,x));
+ const smooth=x=>{x=clamp(x);return x*x*(3-2*x);};
+ const slots=[[.5,.67,.43,.92,1],[.5,.39,.23,.78,.74],[.5,.23,.14,.62,.42],[.5,.12,.085,.46,.18],[.5,.04,.045,.34,0]];
+ const pose=(k,i)=>{if(k<0)return [.5,.79,.25,.86,0,0];const z=slots[Math.min(k,4)];return [z[0]+(k? (rand(i)-.5)*.32:0),z[1],z[2],z[3],z[4],k?(rand(i+77)-.5)*.13:0];};
  c.textAlign='center';c.textBaseline='middle';
- for(let k=4;k>=0;k--){const i=cur-k;if(i<0)continue;const a=slots[k? k-1:0],z=slots[k],v=a.map((n,j)=>n+(z[j]-n)*p);const word=words[i].text;let size=H*v[2]*(k?1:.78+.22*p+b*.035);c.font=`900 ${size}px Inter,system-ui,sans-serif`;size*=Math.min(1,W*v[3]/Math.max(1,c.measureText(word).width));c.font=`900 ${size}px Inter,system-ui,sans-serif`;c.save();c.translate(W*v[0],H*v[1]+(k?0:(1-p)*H*.08));c.rotate(quiet?0:(k?Math.sin(i*2)*.09*p:0));c.globalAlpha=v[4]*(k?1:p);c.fillStyle='#fff';c.strokeStyle=beatColor;c.lineJoin='round';c.lineWidth=Math.max(1,size*.012);c.shadowColor=beatColor;c.shadowBlur=k?0:Math.min(22,size*.08);c.strokeText(word,0,0);c.shadowBlur=0;c.fillText(word,0,0);c.restore();}
+ for(let i=Math.max(0,cur-5);i<=cur;i++){
+   let v=pose(-1,i);
+   // Each lyric event blends from the actual preceding pose, even during fast lyrics.
+   for(let j=i;j<=cur;j++){
+     const end=j<cur?words[j+1].ms:now;
+     const gap=Math.max(70,(words[j+1]?.ms??words[j].ms+650)-words[j].ms);
+     const duration=Math.min(680,Math.max(170,gap*1.15));
+     const u=quiet?1:smooth((end-words[j].ms)/duration);
+     const z=pose(j-i,i);v=v.map((n,k)=>n+(z[k]-n)*u);
+   }
+   if(v[4]<.005)continue;
+   const word=words[i].text;let size=Math.min(H*v[2],W*.48);
+   c.font=`800 ${size}px system-ui`;size*=Math.min(1,W*v[3]/Math.max(1,c.measureText(word).width));
+   c.font=`800 ${size}px system-ui`;
+   const half=c.measureText(word).width/2,margin=W*.035;
+   const x=Math.max(half+margin,Math.min(W-half-margin,W*v[0]));
+   c.save();c.translate(x,H*v[1]);c.rotate(quiet?0:v[5]);c.globalAlpha=v[4];
+   c.fillStyle=beatColor;c.shadowColor=beatColor;c.shadowBlur=fx*18*v[4]*v[4];
+   c.fillText(word,0,0);c.restore();
+ }
  c.restore();
 }
 

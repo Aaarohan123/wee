@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Synced lyrics</title>
+<style>
+:root{color-scheme:light dark;--bg:#f1f0fb;--fg:#1b1640;--dim:#1b164055;--hi:#5b2be0}
+@media(prefers-color-scheme:dark){:root{--bg:#140f2e;--fg:#f4f1ff;--dim:#f4f1ff45;--hi:#ffd166}}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:"Trebuchet MS",system-ui,sans-serif}
+header{position:fixed;inset:0 0 auto;background:var(--bg);padding:14px 6vw;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#now{margin-right:auto}
+input,button{font:inherit;padding:8px 12px;border-radius:8px;border:1px solid var(--dim);background:transparent;color:inherit}
+button{cursor:pointer}
+main{padding:45vh 6vw}
+p{font-size:clamp(1.5rem,4.5vw,3rem);font-weight:700;line-height:1.25;margin:.6em 0;color:var(--dim);transition:color .2s}
+p.on{color:var(--hi)}
+[hidden]{display:none!important}
+#setup{display:flex;gap:10px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<header>
+  <strong id="now">Synced lyrics</strong>
+  <span id="setup"><input id="cid" placeholder="Spotify Client ID" aria-label="Spotify Client ID"><button id="login">Connect Spotify</button></span>
+  <span id="tools" hidden><button id="early">Lyrics sooner</button> <button id="late">Lyrics later</button> <button id="out">Log out</button></span>
+</header>
+<main id="lyrics"><p>Connect Spotify, then play a song.</p></main>
+<script>
+const $ = id => document.getElementById(id);
+const redirect = location.origin + location.pathname;
+const load = k => localStorage.getItem(k);
+const save = (k, v) => localStorage.setItem(k, v);
+let track = null, lines = [], active = -1, progress = 0, stamp = 0, playing = false, offset = 0;
+
+const b64 = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
+
+$('cid').value = load('cid') || 'c35af9794a1a4dab9b70e0a4a1b912b4';
+$('login').onclick = async () => {
+  const cid = $('cid').value.trim();
+  if (!cid) return say('Paste your Client ID first.');
+  const verifier = b64(crypto.getRandomValues(new Uint8Array(48)));
+  save('cid', cid); save('verifier', verifier);
+  const challenge = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+  location.href = 'https://accounts.spotify.com/authorize?' + new URLSearchParams({
+    client_id: cid, response_type: 'code', redirect_uri: redirect,
+    scope: 'user-read-currently-playing', code_challenge_method: 'S256', code_challenge: challenge });
+};
+$('out').onclick = () => { ['access','refresh','expires'].forEach(k => localStorage.removeItem(k)); location.reload(); };
+$('early').onclick = () => offset += 250;
+$('late').onclick = () => offset -= 250;
+
+async function getToken(params) {
+  const r = await fetch('https://accounts.spotify.com/api/token', {
+    method: 'POST', body: new URLSearchParams({ client_id: load('cid'), ...params }) });
+  if (!r.ok) throw new Error('Spotify sign-in failed. Log out and connect again.');
+  const d = await r.json();
+  save('access', d.access_token);
+  save('expires', Date.now() + (d.expires_in - 60) * 1000);
+  if (d.refresh_token) save('refresh', d.refresh_token);
+}
+
+function say(text) { lines = []; active = -1; show([text]); }
+function show(texts) {
+  $('lyrics').replaceChildren(...texts.map(t => Object.assign(document.createElement('p'), { textContent: t || '♪' })));
+  scrollTo(0, 0);
+}
+
+async function findLyrics(item) {
+  const q = { track_name: item.name, artist_name: item.artists[0].name };
+  const exact = await fetch('https://lrclib.net/api/get?' + new URLSearchParams({ ...q,
+    album_name: item.album.name, duration: Math.round(item.duration_ms / 1000) }));
+  if (exact.ok) { const d = await exact.json(); if (d.syncedLyrics) return d; }
+  const r = await fetch('https://lrclib.net/api/search?' + new URLSearchParams(q));
+  if (!r.ok) throw new Error('Lyrics service error');
+  const list = (await r.json()).filter(x => Math.abs(x.duration - item.duration_ms / 1000) < 4);
+  return list.find(x => x.syncedLyrics) || list[0];
+}
+
+async function changeTrack(item) {
+  track = item.id;
+  $('now').textContent = item.name + ' by ' + item.artists.map(a => a.name).join(', ');
+  say('Finding lyrics…');
+  try {
+    const d = await findLyrics(item);
+    if (track !== item.id) return;
+    if (d?.syncedLyrics) {
+      const parsed = d.syncedLyrics.split('\n').map(l => l.match(/^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)/)).filter(Boolean);
+      lines = parsed.map(m => ({ ms: (+m[1] * 60 + +m[2]) * 1000, text: m[3] }));
+      active = -1; show(lines.map(l => l.text));
+    } else if (d?.plainLyrics) { say('No timed version. Plain lyrics:'); show(d.plainLyrics.split('\n')); }
+    else say(d?.instrumental ? 'Instrumental track.' : 'No lyrics found for this song.');
+  } catch { if (track === item.id) { say('Could not load lyrics. Retrying…'); track = null; } }
+}
+
+async function poll() {
+  let wait = 3000;
+  try {
+    if (Date.now() > +load('expires')) await getToken({ grant_type: 'refresh_token', refresh_token: load('refresh') });
+    const sent = performance.now();
+    const r = await fetch('https://api.spotify.com/v1/me/player/currently-playing', { headers: { Authorization: 'Bearer ' + load('access') } });
+    if (r.status === 429) wait = (+r.headers.get('Retry-After') || 10) * 1000;
+    else if (r.status === 401) save('expires', 0);
+    else if (r.status === 403) { say('Spotify refused access. Check that the app owner has Premium and your account is listed under User Management.'); wait = 30000; }
+    else if (r.status === 204) { playing = false; track = null; say('Nothing is playing.'); }
+    else if (r.ok) {
+      const d = await r.json();
+      if (d.item?.type === 'track') {
+        playing = d.is_playing; progress = d.progress_ms;
+        stamp = (sent + performance.now()) / 2;
+        if (d.item.id !== track) changeTrack(d.item);
+      }
+    }
+  } catch (e) { $('now').textContent = e.message; }
+  setTimeout(poll, wait);
+}
+
+function tick() {
+  if (lines.length) {
+    const now = progress + (playing ? performance.now() - stamp : 0) + offset;
+    let i = -1;
+    while (i + 1 < lines.length && lines[i + 1].ms <= now) i++;
+    if (i !== active) {
+      const ps = $('lyrics').children;
+      ps[active]?.classList.remove('on');
+      active = i;
+      ps[i]?.classList.add('on');
+      ps[Math.max(i, 0)].scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+  }
+  requestAnimationFrame(tick);
+}
+
+(async () => {
+  const code = new URLSearchParams(location.search).get('code');
+  if (code) {
+    history.replaceState(null, '', redirect);
+    try { await getToken({ grant_type: 'authorization_code', code, redirect_uri: redirect, code_verifier: load('verifier') }); }
+    catch (e) { return say(e.message); }
+  }
+  if (load('refresh')) { $('setup').hidden = true; $('tools').hidden = false; say('Play a song in Spotify.'); poll(); tick(); }
+})();
+</script>
+</body>
+</html>

@@ -57,6 +57,22 @@ body.paused #vinyl{animation-play-state:paused}
 #queue img{width:34px;height:34px;border-radius:6px}
 #queue span{overflow:hidden;text-overflow:ellipsis}
 @media(prefers-reduced-motion:reduce){#vinyl{animation:none}}
+
+body.orbit #deck{display:block;z-index:2;pointer-events:none}
+#vinyl{pointer-events:auto;cursor:pointer;border:0;padding:0;color:white}
+#vinyl:focus-visible,#queue button:focus-visible{outline:2px solid white}
+#queue button{position:absolute;left:0;top:-22px;width:clamp(145px,23vw,280px);height:44px;display:flex;gap:9px;align-items:center;transform-origin:0 50%;font-size:13px;white-space:nowrap;border:0;background:transparent;text-align:left;pointer-events:auto;transition:background .2s,opacity .2s}
+#queue button:hover,#queue button:focus-visible{background:#ffffff26}
+#queue button:disabled{opacity:.45;cursor:wait}
+#queue img{flex:none;object-fit:cover}
+#queue span{min-width:0}
+#queueNav{position:absolute;bottom:12px;left:18vh;display:flex;gap:5px;pointer-events:auto;white-space:nowrap;align-items:center;font-size:11px}
+#queueNav button{padding:5px 9px}
+#queueNav button:disabled{opacity:.3}
+#queueStatus{position:fixed;bottom:65px;left:16px;max-width:260px;font-size:12px;pointer-events:none}
+body.idle header:focus-within{opacity:1}
+body.idle:has(#deck:hover){cursor:auto}
+@media(max-width:700px){body.orbit #deck{left:12px;right:12px;bottom:125px;width:auto;height:150px;background:#141414aa;border-radius:14px;backdrop-filter:blur(12px);padding:8px;pointer-events:auto}body.orbit #vinyl{left:8px;top:8px;width:52px;height:52px}#queue{position:absolute;left:68px;right:8px;top:8px;bottom:38px;overflow:auto}#queue button{position:static;transform:none!important;width:100%;height:36px}#queueNav{left:68px;bottom:7px}#queueStatus{bottom:285px}body.orbit #player{left:12px;right:12px;bottom:12px;width:auto}body.orbit #panel{margin:0;padding:8px}}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
 </head>
@@ -69,7 +85,7 @@ body.paused #vinyl{animation-play-state:paused}
 </header>
 <img id="bg" alt=""><div class="glow" id="g1"></div><div class="glow" id="g2"></div>
 <canvas id="sky"></canvas>
-<div id="deck"><div id="vinyl"><img id="label" alt=""></div><div id="queue"></div></div>
+<div id="deck"><button id="vinyl" aria-label="Play or pause" title="Play or pause"><img id="label" alt=""></button><div id="queue" aria-label="Upcoming tracks"></div><div id="queueNav"><button id="queueBack" aria-label="Previous queue page">‹</button><span id="queuePage">Queue</span><button id="queueMore" aria-label="Next queue page">›</button></div><div id="queueStatus" role="status"></div></div>
 <aside id="player" hidden>
   <img id="art" alt="Album cover">
   <div id="panel">
@@ -239,19 +255,65 @@ function pickColors(src) {
   };
   img.src = src;
 }
-async function loadQueue() {
-  const r = await fetch('https://api.spotify.com/v1/me/player/queue', { headers: { Authorization: 'Bearer ' + load('access') } });
-  if (!r.ok) return $('queue').replaceChildren();
-  const next = (await r.json()).queue.slice(0, 5);
-  $('queue').replaceChildren(...next.map((t, i) => {
-    const row = document.createElement('div'), img = new Image(), name = document.createElement('span');
-    img.src = (t.album?.images || t.images || []).at(-1)?.url || ''; img.alt = '';
-    name.textContent = t.name;
+let upcoming = [], queuePage = 0, queueBusy = false, queueVersion = 0, queueSignature = '';
+const pageSize = 5;
+function renderQueue() {
+  const pages = Math.max(1, Math.ceil(upcoming.length / pageSize));
+  queuePage = Math.min(queuePage, pages - 1);
+  $('queuePage').textContent = upcoming.length ? `${queuePage + 1}/${pages}` : 'Queue empty';
+  $('queueBack').disabled = queueBusy || queuePage === 0;
+  $('queueMore').disabled = queueBusy || queuePage >= pages - 1;
+  $('queue').replaceChildren(...upcoming.slice(queuePage * pageSize, (queuePage + 1) * pageSize).map((t, i) => {
+    const row = document.createElement('button'), img = new Image(), name = document.createElement('span');
+    const src = (t.album?.images || t.images || []).at(-1)?.url;
+    if (src) img.src = src;
+    img.alt = ''; name.textContent = t.name;
+    row.title = t.name + ' — ' + (t.artists || []).map(a => a.name).join(', ');
+    row.setAttribute('aria-label', 'Skip to ' + row.title);
     row.style.transform = `rotate(${-78 + i * 17}deg) translateX(19vh)`;
-    row.append(img, name);
-    return row;
+    row.disabled = queueBusy;
+    row.onclick = () => skipTo(queuePage * pageSize + i, t);
+    row.append(img, name); return row;
   }));
 }
+$('queueBack').onclick = () => { queuePage--; renderQueue(); };
+$('queueMore').onclick = () => { queuePage++; renderQueue(); };
+$('deck').addEventListener('wheel', e => { if (innerWidth <= 700 || queueBusy) return; e.preventDefault(); const next = Math.max(0, Math.min(Math.ceil(upcoming.length / pageSize)-1, queuePage + Math.sign(e.deltaY))); if(next !== queuePage){queuePage=next;renderQueue();} }, {passive:false});
+$('deck').addEventListener('dblclick', e => e.stopPropagation());
+$('vinyl').onclick = () => $('play').click();
+async function loadQueue() {
+  if (queueBusy) return;
+  const version = ++queueVersion;
+  const r = await fetch('https://api.spotify.com/v1/me/player/queue', {headers:{Authorization:'Bearer '+load('access')}});
+  if (version !== queueVersion || queueBusy) return;
+  if (!r.ok) { $('queueStatus').textContent = 'Queue unavailable (' + r.status + ')'; return; }
+  const list = (await r.json()).queue || [];
+  if (version !== queueVersion || queueBusy) return;
+  const signature = JSON.stringify(list.map(t => t.uri));
+  if(signature !== queueSignature){ upcoming = list; queueSignature = signature; queuePage = 0; renderQueue(); }
+  $('queueStatus').textContent = '';
+}
+async function skipTo(index, target) {
+  if(queueBusy || !target.uri) return;
+  if(index > 0 && !confirm(`Skip ${index + 1} tracks to ${target.name}?`)) return;
+  queueBusy = true; ++queueVersion; renderQueue();
+  $('queueStatus').textContent = 'Skipping to ' + target.name + '…';
+  try {
+    const headers = {Authorization:'Bearer '+load('access')};
+    const fresh = await fetch('https://api.spotify.com/v1/me/player/queue',{headers});
+    if(!fresh.ok) throw Error('Could not verify queue');
+    const q = (await fresh.json()).queue || [];
+    if(JSON.stringify(q.slice(0,index+1).map(t=>t.uri)) !== JSON.stringify(upcoming.slice(0,index+1).map(t=>t.uri))) throw Error('Queue changed. Please select again.');
+    for(let i=0;i<=index;i++){
+      const r=await fetch('https://api.spotify.com/v1/me/player/next',{method:'POST',headers});
+      if(!r.ok) throw Error('Spotify could not skip ('+r.status+').');
+      await new Promise(resolve=>setTimeout(resolve,650));
+    }
+    $('queueStatus').textContent = 'Skip requested';
+  } catch(e){ $('queueStatus').textContent=e.message; }
+  finally {queueBusy=false; renderQueue(); setTimeout(()=>loadQueue().catch(()=>{}),1200);}
+}
+renderQueue();
 
 const shapes = [
   u => [Math.cos(u) * 1.5, Math.sin(2 * u) * .6],
@@ -352,6 +414,7 @@ $('next').onclick = () => control('next', 'POST');
 $('shuffle').onclick = () => control('shuffle?state=' + !state.shuffle_state);
 $('repeat').onclick = () => control('repeat?state=' + (state.repeat_state === 'off' ? 'context' : 'off'));
 
+let lastQueuePoll = 0;
 async function poll() {
   let wait = 3000;
   try {
@@ -361,7 +424,7 @@ async function poll() {
     if (r.status === 429) wait = (+r.headers.get('Retry-After') || 10) * 1000;
     else if (r.status === 401) save('expires', 0);
     else if (r.status === 403) { say('Spotify refused access. Check that the app owner has Premium and your account is listed under User Management.'); wait = 30000; }
-    else if (r.status === 204) { playing = false; track = null; $('player').hidden = true; say('Nothing is playing.'); }
+    else if (r.status === 204) { playing = false; track = null; $('player').hidden = true; upcoming=[]; queueSignature=''; renderQueue(); say('Nothing is playing.'); }
     else if (r.ok) {
       const d = await r.json();
       if (d.item?.type === 'track') {
@@ -374,6 +437,7 @@ async function poll() {
         }
         showPlayer(d);
         if (d.item.id !== track) changeTrack(d.item);
+        else if (document.body.classList.contains("orbit") && performance.now() - lastQueuePoll > 12000) { lastQueuePoll = performance.now(); loadQueue().catch(()=>{}); }
       }
     }
   } catch (e) { $('now').textContent = e.message; }

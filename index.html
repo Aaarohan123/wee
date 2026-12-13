@@ -125,13 +125,14 @@ body.idle header{pointer-events:none}body.idle header:focus-within{pointer-event
 #panel{padding:18px;border-radius:22px;background:linear-gradient(145deg,#252630b8,#101119e8);backdrop-filter:blur(24px);border:1px solid #ffffff24;box-shadow:0 12px 45px #0007,0 0 22px var(--beat-glow)}
 body.orbit #player{width:clamp(205px,20vw,290px);right:24px;bottom:8vh}#title{font-size:16px;font-weight:650;letter-spacing:-.025em}#artist{font-size:12px;opacity:.8;margin-top:4px}#seek{height:4px;margin:18px 0 8px}#seek::-webkit-slider-thumb{width:12px;height:12px}#at,#len{font-variant-numeric:tabular-nums;font-size:11px}.row:last-child{margin-top:12px}.row button{width:36px;height:36px;border-radius:50%;font-size:17px}.row #play{width:44px;height:44px;background:var(--beat-color);color:#101119;box-shadow:0 0 18px var(--beat-glow)}#queue button{border-radius:12px}#queue img{border:1px solid #ffffff25}#queue span{color:#f7f7fa;text-shadow:0 2px 8px #000}#msg{font-size:13px;letter-spacing:.03em}body.orbit::after{box-shadow:inset 0 0 2px var(--beat-color),inset 0 0 70px #0008}
 @media(max-width:700px){header{padding:10px;gap:5px}header:before{font-size:9px}#now{max-width:45vw}header button,header select,header input{padding:6px;font-size:11px}body.orbit #player{left:12px;right:12px;bottom:10px;width:auto}body.orbit #panel{padding:9px 14px}#clock,body.orbit #clock{top:18vh}#time,body.orbit #clock #time{font-size:48px}body.orbit #deck{bottom:155px;height:120px}#queueStatus{bottom:280px}.row:last-child{margin-top:4px}}
+body.scrapbook #clock #time,body.scrapbook #date{color:#fff;text-shadow:0 2px 12px #0009}body.scrapbook #clock{top:5vh}body.scrapbook #clock #time{font-size:clamp(32px,6vh,65px)}body.scrapbook #deck{display:none}body.scrapbook #player{bottom:2vh}body.scrapbook #msg{color:white;text-shadow:0 2px 8px #000}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=Inter:wght@200;400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
 <body class="paused">
 <header>
   <strong id="now">Synced lyrics</strong>
-  <select id="style" aria-label="Lyrics style"><option value="stars">Stars</option><option value="big">Big words</option><option value="orbit">Orbit · Adaptive</option><option value="sphere">Lyric Sphere</option><option value="wave">Lyric Wave</option></select>
+  <select id="style" aria-label="Lyrics style"><option value="stars">Stars</option><option value="big">Big words</option><option value="orbit">Orbit · Adaptive</option><option value="sphere">Lyric Sphere</option><option value="wave">Lyric Wave</option><option value="scrapbook">Lyric Scrapbook</option></select>
   <span id="setup"><input id="cid" placeholder="Spotify Client ID" aria-label="Spotify Client ID"><button id="login">Connect Spotify</button></span>
   <span id="tools" hidden><label title="Set song tempo manually">BPM <input id="bpm" type="number" min="40" max="240" value="100" style="width:65px"></label> <button id="tap">Tap beat</button> <button id="early">Lyrics sooner</button> <button id="late">Lyrics later</button> <button id="out">Log out</button></span>
 </header>
@@ -217,6 +218,7 @@ function draw(now) {
   let cur = -1;
   while (cur + 1 < words.length && words[cur + 1].ms <= now) cur++;
   if (document.body.classList.contains('big')) return drawBig(now, cur);
+  if ($('style').value === 'scrapbook') return drawScrapbook(now, cur);
   if ($('style').value === 'sphere') return drawSphere(now, cur);
   if ($('style').value === 'wave') return drawWave(now, cur);
   if (document.body.classList.contains('orbit')) return drawOrbit(now, cur);
@@ -262,12 +264,29 @@ onpointermove = onpointerdown = () => {
 };
 ondblclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
 
-const setStyle = v => { $('style').value = v; save('style', v); document.body.classList.toggle('big', v === 'big'); document.body.classList.toggle('orbit', !['stars','big'].includes(v)); };
+const setStyle = v => { $('style').value = v; save('style', v); document.body.classList.toggle('scrapbook',v==='scrapbook'); document.body.classList.toggle('big', v === 'big'); document.body.classList.toggle('orbit', !['stars','big'].includes(v)); };
 $('style').onchange = e => setStyle(e.target.value);
-setStyle(['stars','big','sphere','wave','orbit'].includes(load('style')) ? load('style') : 'orbit');
+setStyle(['stars','big','sphere','wave','orbit','scrapbook'].includes(load('style')) ? load('style') : 'orbit');
 
 const ease = x => 1 - (1 - Math.max(0, Math.min(1, x || 0))) ** 3;
 function lyricRoom(){const mobile=innerWidth<=700;return {x:innerWidth*(mobile?.5:.48),y:innerHeight*(mobile?.42:.55),r:Math.min(innerWidth*(mobile?.38:.24),innerHeight*(mobile?.15:.24))};}
+
+function drawScrapbook(now,cur){
+ const W=innerWidth,H=innerHeight,m=W<=700,x=W*.5,y=H*(m?.43:.49),r=Math.min(W*.44,H*.32),li=lyricIndex(now,lines),idx=Math.max(0,li),scene=idx%4;
+ const palettes=[['#e8dfcc','#fffaf0','#41617b'],['#171a20','#383239','#e9d8ae'],['#486b88','#7193a8','#fff6d8'],['#f8f5ef','#ffffff','#637d91']];
+ const t=reduced.matches?1:ease((now-(lines[li]?.ms??0))/650),p=palettes[scene],prev=palettes[(idx+3)%4];
+ c.save(); const bg=c.createLinearGradient(0,0,W,H);bg.addColorStop(0,p[0]);bg.addColorStop(1,p[1]);c.fillStyle=bg;c.fillRect(0,0,W,H);
+ if(idx&&t<1){c.globalAlpha=1-t;const old=c.createLinearGradient(0,0,W,H);old.addColorStop(0,prev[0]);old.addColorStop(1,prev[1]);c.fillStyle=old;c.fillRect(0,0,W,H);c.globalAlpha=1;}
+ for(let j=0;j<300;j++){c.fillStyle=j%2?'#ffffff12':'#0000000b';c.fillRect(rand(j+10)*W,rand(j+900)*H,2,2);}
+ function flower(xx,yy,size){c.save();c.translate(xx,yy);c.fillStyle='#e6b64d';for(let k=0;k<12;k++){c.rotate(Math.PI/6);c.beginPath();c.ellipse(0,size*.63,size*.19,size*.54,0,0,7);c.fill();}c.fillStyle='#795638';c.beginPath();c.arc(0,0,size*.36,0,7);c.fill();c.restore();}
+ if(scene===0){flower(W*.09,H*.24,r*.14);flower(W*.89,H*.17,r*.19);flower(W*.12,H*.78,r*.22);}
+ if(scene===2){const img=$('art');for(const [side,angle,scale] of [[-1,-.19,.52],[1,.16,.38]]){c.save();c.translate(x+side*r*.83,y+r*.58+(1-t)*40);c.rotate(angle);const a=r*scale;c.shadowColor='#0005';c.shadowBlur=16;c.fillStyle='#fffdf4';c.fillRect(-a/2-9,-a/2-9,a+18,a+35);c.shadowBlur=0;if(img.complete&&img.naturalWidth)c.drawImage(img,-a/2,-a/2,a,a);c.restore();}}
+ if(scene===3){c.strokeStyle='#637d9144';for(let j=0;j<90;j++){const xx=x-r*.7+j*r*1.4/90,h=(.12+.88*rand(j))*r*.12*(1+beatPulse);c.beginPath();c.moveTo(xx,y+r*.65-h);c.lineTo(xx,y+r*.65+h);c.stroke();}}
+ if(scene===1||scene===2){c.fillStyle='#fff8';for(let j=0;j<14;j++){const xx=rand(j+55)*W,yy=H*(.18+rand(j+88)*.55),a=2+rand(j+22)*8;c.globalAlpha=.2+beatPulse*.4;c.beginPath();c.moveTo(xx-a,yy);c.quadraticCurveTo(xx,yy,xx,yy-a);c.quadraticCurveTo(xx,yy,xx+a,yy);c.quadraticCurveTo(xx,yy,xx,yy+a);c.quadraticCurveTo(xx,yy,xx-a,yy);c.fill();}c.globalAlpha=1;}
+ c.textAlign='center';c.textBaseline='middle';const line=lines[li];if(line){const parts=line.text.split(/\s+/).filter(Boolean),size=Math.min(r*.26, W*.075,76);c.font=`bold ${size}px Georgia`;const max=W*(m?.86:.68);let rows=[],row=[];for(const word of parts){if(row.length&&c.measureText([...row,word].join(' ')).width>max){rows.push(row);row=[];}row.push(word);}if(row.length)rows.push(row);let wi=words.findIndex(w=>w.ms>=line.ms);for(let j=0;j<rows.length;j++){const row=rows[j],full=row.join(' '),fit=Math.min(size,size*max/Math.max(1,c.measureText(full).width));c.font=`bold ${fit}px Georgia`;let xx=x-c.measureText(full).width/2;c.textAlign='left';for(const word of row){const ww=c.measureText(word).width,active=wi===cur,shown=wi<=cur;const age=now-(words[wi]?.ms??now),a=reduced.matches?1:ease(age/260);c.globalAlpha=shown?Math.max(.08,a):.13;c.fillStyle=active&&scene===2?'#f8df88':p[2];c.fillText(word,xx,y+(j-(rows.length-1)/2)*size*1.22+(shown?(1-a)*18:0));xx+=ww+c.measureText(' ').width;wi++;}}c.globalAlpha=1;}
+ c.restore();
+}
+
 function drawSphere(now,cur){
  const {x,y,r}=lyricRoom(), phase=reduced.matches?0:now*.00045, R=r*(1+beatPulse*.035);
  c.save();c.translate(x,y);const halo=c.createRadialGradient(0,0,R*.35,0,0,R*1.35);halo.addColorStop(0,'#ffffff08');halo.addColorStop(.7,'#ffffff09');halo.addColorStop(1,'#ffffff00');c.fillStyle=halo;c.fillRect(-R*1.4,-R*1.4,R*2.8,R*2.8);

@@ -400,7 +400,11 @@ function drawOrbit(now, cur) {
   const group=li>=0?li:Math.max(0,Math.floor(now/(period*8)));
   const start=li>=0?lines[li].ms:group*period*8;
   const mode=orbitModes[group%7], previous=orbitModes[(group+6)%7];
-  const t=group===0||reduced.matches?1:ease((now-start)/Math.min(650,period));
+  const nextStart=li>=0?lines[li+1]?.ms: start+period*8;
+  const span=Math.max(80,Math.min(1400,period*2,nextStart==null?1400:nextStart-start));
+  const raw=group===0||reduced.matches?1:Math.max(0,Math.min(1,(now-start)/span));
+  const t=raw*raw*(3-2*raw);
+  const burst=Math.sin(Math.PI*raw);
   const pulse=beatPulse;
   const R=Math.min(innerWidth*.22,innerHeight*.25)*(1+pulse*.09);
   const orbitShape=(kind,u,ring)=>{
@@ -415,10 +419,31 @@ function drawOrbit(now, cur) {
       default:return [k*(1.3*Math.cos(a)+.18*Math.cos(5*a)),k*(.8*Math.sin(a)+.18*Math.sin(5*a))];
     }
   };
-  const at=(u,ring=0)=>{const a=orbitShape(previous,u,ring),b=orbitShape(mode,u,ring);return [cx+R*(a[0]+(b[0]-a[0])*t),cy+R*(a[1]+(b[1]-a[1])*t)];};
+  const at=(u,ring=0,mix=t,energy=burst)=>{
+    const a=orbitShape(previous,u,ring),b=orbitShape(mode,u,ring);
+    const x=a[0]+(b[0]-a[0])*mix,y=a[1]+(b[1]-a[1])*mix;
+    const angle=energy*.65, scale=R*(1+energy*.13);
+    return [cx+scale*(x*Math.cos(angle)-y*Math.sin(angle)),cy+scale*(x*Math.sin(angle)+y*Math.cos(angle))];
+  };
   const line = c.createLinearGradient(cx - R, cy, cx + R, cy);
   line.addColorStop(0, beatColor); line.addColorStop(1, colors[1]);
   c.strokeStyle = line; c.shadowColor = colors[0]; c.shadowBlur = 10+pulse*18; c.lineWidth = 1.7+pulse*1.5;
+  if(burst>.001){
+    c.save();
+    for(let j=5;j>=1;j--){
+      const q=Math.max(0,raw-j*.065),m=q*q*(3-2*q);
+      c.globalAlpha=burst*.22*(1-j/6);c.lineWidth=1.2+j*.6;
+      c.beginPath();for(let n=0;n<=160;n++)c.lineTo(...at(n/160*Math.PI*2,0,m,Math.sin(Math.PI*q)));c.stroke();
+    }
+    c.fillStyle=beatColor;c.shadowColor=beatColor;c.shadowBlur=12;
+    for(let j=0;j<28;j++){
+      const u=(j/28*Math.PI*2+raw*2.4)%(Math.PI*2);
+      const [x,y]=at(u);const spread=1+burst*(.08+.18*rand(j));
+      c.globalAlpha=burst*(.35+.55*rand(j+31));
+      c.beginPath();c.arc(cx+(x-cx)*spread,cy+(y-cy)*spread,1+2*rand(j+5),0,Math.PI*2);c.fill();
+    }
+    c.restore();
+  }
   c.beginPath();
   for (let n = 0; n <= 240; n++) c.lineTo(...at(n / 240 * Math.PI * 2));
   c.stroke();

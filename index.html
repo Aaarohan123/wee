@@ -39,18 +39,37 @@ body.big .glow{display:none}
 body.big{color:#fff}
 body.big::after{content:"";position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 18px 3px #fffc}
 select{font:inherit;padding:6px;border-radius:8px;background:#0d0b0c;color:inherit;border:1px solid #f3dcc055}
+#deck{display:none}
+body.orbit #bg[src]{display:block}
+body.orbit .glow{display:none}
+body.orbit{color:#fff}
+body.orbit::after{content:"";position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 14px 2px var(--c1,#f25)}
+body.orbit #time{font-style:normal;font-family:system-ui,sans-serif;font-weight:300}
+body.orbit #player{left:auto;right:2vw;top:auto;bottom:16vh;translate:none;width:220px}
+body.orbit #art{display:none}
+@media(min-width:701px){body.orbit #deck{display:block}}
+#deck{position:fixed;left:0;bottom:0;width:0;height:0}
+#vinyl{position:absolute;left:-17vh;top:-17vh;width:34vh;height:34vh;border-radius:50%;background:repeating-radial-gradient(#111 0 2px,#222 3px 4px);animation:spin 6s linear infinite}
+#vinyl img{position:absolute;inset:28%;width:44%;height:44%;border-radius:50%}
+body.paused #vinyl{animation-play-state:paused}
+@keyframes spin{to{rotate:360deg}}
+#queue div{position:absolute;left:0;top:-20px;width:240px;height:40px;display:flex;gap:8px;align-items:center;transform-origin:0 50%;font-size:12px;white-space:nowrap}
+#queue img{width:34px;height:34px;border-radius:6px}
+#queue span{overflow:hidden;text-overflow:ellipsis}
+@media(prefers-reduced-motion:reduce){#vinyl{animation:none}}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
 </head>
 <body>
 <header>
   <strong id="now">Synced lyrics</strong>
-  <select id="style" aria-label="Lyrics style"><option value="stars">Stars</option><option value="big">Big words</option></select>
+  <select id="style" aria-label="Lyrics style"><option value="stars">Stars</option><option value="big">Big words</option><option value="orbit">Orbit</option></select>
   <span id="setup"><input id="cid" placeholder="Spotify Client ID" aria-label="Spotify Client ID"><button id="login">Connect Spotify</button></span>
   <span id="tools" hidden><button id="early">Lyrics sooner</button> <button id="late">Lyrics later</button> <button id="out">Log out</button></span>
 </header>
 <img id="bg" alt=""><div class="glow" id="g1"></div><div class="glow" id="g2"></div>
 <canvas id="sky"></canvas>
+<div id="deck"><div id="vinyl"><img id="label" alt=""></div><div id="queue"></div></div>
 <aside id="player" hidden>
   <img id="art" alt="Album cover">
   <div id="panel">
@@ -70,7 +89,7 @@ select{font:inherit;padding:6px;border-radius:8px;background:#0d0b0c;color:inher
 <div id="msg">Connect Spotify, then play a song.</div>
 <script>
 const $ = id => document.getElementById(id);
-const SCOPE = 'user-read-playback-state user-modify-playback-state';
+const SCOPE = 'user-read-playback-state user-modify-playback-state user-read-currently-playing';
 const redirect = location.origin + location.pathname;
 const load = k => localStorage.getItem(k);
 const save = (k, v) => localStorage.setItem(k, v);
@@ -130,6 +149,7 @@ function draw(now) {
   let cur = -1;
   while (cur + 1 < words.length && words[cur + 1].ms <= now) cur++;
   if (document.body.classList.contains('big')) return drawBig(now, cur);
+  if (document.body.classList.contains('orbit')) return drawOrbit(now, cur);
   const first = Math.max(0, cur - 15);
   c.textAlign = 'center'; c.lineWidth = 1;
   for (let i = first; i <= cur; i++) {
@@ -172,9 +192,9 @@ onpointermove = onpointerdown = () => {
 };
 ondblclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
 
-const setStyle = v => { $('style').value = v; save('style', v); document.body.classList.toggle('big', v === 'big'); };
+const setStyle = v => { $('style').value = v; save('style', v); document.body.classList.toggle('big', v === 'big'); document.body.classList.toggle('orbit', v === 'orbit'); };
 $('style').onchange = e => setStyle(e.target.value);
-setStyle(load('style') === 'big' ? 'big' : 'stars');
+setStyle(['big', 'orbit'].includes(load('style')) ? load('style') : 'stars');
 
 const ease = x => 1 - (1 - Math.max(0, Math.min(1, x || 0))) ** 3;
 function drawBig(now, cur) {
@@ -201,6 +221,77 @@ function drawBig(now, cur) {
   c.globalAlpha = 1; c.shadowBlur = 0;
 }
 
+let colors = ['#ff3355', '#ffb52e'];
+function pickColors(src) {
+  const img = new Image(); img.crossOrigin = 'anonymous';
+  img.onload = () => {
+    const k = document.createElement('canvas'); k.width = k.height = 12;
+    const x = k.getContext('2d'); x.drawImage(img, 0, 0, 12, 12);
+    const d = x.getImageData(0, 0, 12, 12).data, px = [];
+    for (let i = 0; i < d.length; i += 4) {
+      const [r, g, b] = [d[i], d[i + 1], d[i + 2]], max = Math.max(r, g, b);
+      px.push({ r, g, b, score: (max - Math.min(r, g, b)) * max });
+    }
+    px.sort((a, b) => b.score - a.score);
+    const a = px[0], other = px.find(p => Math.abs(p.r - a.r) + Math.abs(p.g - a.g) + Math.abs(p.b - a.b) > 120) || a;
+    colors = [a, other].map(p => `rgb(${p.r},${p.g},${p.b})`);
+    document.body.style.setProperty('--c1', colors[0]);
+  };
+  img.src = src;
+}
+async function loadQueue() {
+  const r = await fetch('https://api.spotify.com/v1/me/player/queue', { headers: { Authorization: 'Bearer ' + load('access') } });
+  if (!r.ok) return $('queue').replaceChildren();
+  const next = (await r.json()).queue.slice(0, 5);
+  $('queue').replaceChildren(...next.map((t, i) => {
+    const row = document.createElement('div'), img = new Image(), name = document.createElement('span');
+    img.src = (t.album?.images || t.images || []).at(-1)?.url || ''; img.alt = '';
+    name.textContent = t.name;
+    row.style.transform = `rotate(${-78 + i * 17}deg) translateX(19vh)`;
+    row.append(img, name);
+    return row;
+  }));
+}
+
+const shapes = [
+  u => [Math.cos(u) * 1.5, Math.sin(2 * u) * .6],
+  u => [Math.cos(3 * u) * Math.cos(u), Math.cos(3 * u) * Math.sin(u)],
+  u => [Math.cos(u) * 1.3 + Math.cos(5 * u) * .18, Math.sin(u) * .8 + Math.sin(5 * u) * .18]];
+function drawOrbit(now, cur) {
+  const cx = innerWidth * .52, cy = innerHeight * .58;
+  // No beat data is used: the pulse is a steady 100 BPM while music plays.
+  const pulse = playing ? Math.max(0, Math.sin(performance.now() / 600 * Math.PI * 2)) ** 6 : 0;
+  const R = Math.min(innerWidth * .22, innerHeight * .25) * (1 + pulse * .03);
+  const group = Math.max(0, Math.floor(cur / 10));
+  const t = group ? ease((now - words[group * 10]?.ms) / 900) : 1;
+  const at = u => {
+    const a = shapes[(group + 2) % 3](u), b = shapes[group % 3](u);
+    return [cx + R * (a[0] + (b[0] - a[0]) * t), cy + R * (a[1] + (b[1] - a[1]) * t)];
+  };
+  const line = c.createLinearGradient(cx - R, cy, cx + R, cy);
+  line.addColorStop(0, colors[0]); line.addColorStop(1, colors[1]);
+  c.strokeStyle = line; c.shadowColor = colors[0]; c.shadowBlur = 14; c.lineWidth = 2;
+  c.beginPath();
+  for (let n = 0; n <= 240; n++) c.lineTo(...at(n / 240 * Math.PI * 2));
+  c.stroke();
+  c.beginPath();
+  for (let x = 0; x <= innerWidth; x += 8) {
+    const wave = Math.abs(Math.sin(x * .021 + now * .004) * Math.sin(x * .007 - now * .002));
+    c.lineTo(x, innerHeight - 14 - wave * innerHeight * (playing ? .07 : .01) * (1 + pulse * .5));
+  }
+  c.stroke();
+  c.textAlign = 'center'; c.fillStyle = '#fff'; c.shadowColor = '#000';
+  for (let i = Math.max(0, cur - 4); i <= cur; i++) {
+    const on = i === cur, grow = on ? ease((now - words[i].ms) / 350) : 1;
+    const [x, y] = at(i * .9);
+    c.globalAlpha = (1 - (cur - i) * .18) * grow;
+    c.font = `${on ? 700 : 500} ${on ? 18 + grow * 20 : 16}px system-ui`;
+    c.beginPath(); c.arc(x, y, on ? 6 + pulse * 3 : 3, 0, 7); c.fill();
+    c.fillText(words[i].text, x, y - 16);
+  }
+  c.globalAlpha = 1; c.shadowBlur = 0;
+}
+
 async function findLyrics(item) {
   const q = { track_name: item.name, artist_name: item.artists[0].name };
   const exact = await fetch('https://lrclib.net/api/get?' + new URLSearchParams({ ...q,
@@ -214,6 +305,7 @@ async function findLyrics(item) {
 
 async function changeTrack(item) {
   track = item.id;
+  loadQueue().catch(() => {});
   $('now').textContent = item.name + ' by ' + item.artists.map(a => a.name).join(', ');
   say('Finding lyrics…');
   try {
@@ -234,7 +326,8 @@ function showPlayer(d) {
   state = d; duration = d.item.duration_ms;
   $('player').hidden = false;
   const src = d.item.album.images[0]?.url;
-  if (src && $('art').src !== src) $('art').src = $('bg').src = src;
+  if (src && $('art').src !== src) { $('art').src = $('bg').src = $('label').src = src; pickColors(src); }
+  document.body.classList.toggle('paused', !d.is_playing);
   $('title').textContent = d.item.name;
   $('artist').textContent = d.item.artists.map(a => a.name).join(', ');
   $('len').textContent = time(duration);

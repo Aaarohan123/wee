@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>LyricSync — Studio 2</title>
+<title>LyricSync — Studio 3</title>
 <style>
 body{margin:0;height:100vh;overflow:hidden;color:#f3dcc0;font-family:system-ui,sans-serif;background:#0d0b0c;box-shadow:none}
 .glow{position:fixed;border-radius:50%;filter:blur(70px);animation:drift 14s ease-in-out infinite alternate}
@@ -139,14 +139,16 @@ body.fullkin #deck,body.fullkin #clock{display:none} body.fullkin #sky{z-index:2
 header{display:flex;align-items:center;flex-wrap:nowrap;gap:10px;padding:14px 22px;background:linear-gradient(#08090de8,transparent);z-index:20;color:#fff}header:before{display:none}.brand{display:grid;gap:3px;flex:none}.brand b{font-size:19px;letter-spacing:-.07em}.brand b span{color:#b9f5d3}.brand small,.sectionLabel{font-size:9px;letter-spacing:.18em;color:#a5a9b7;font-weight:700}#now{margin-left:16px;margin-right:auto;color:#d7d9e2;max-width:40vw}header button{min-height:36px}#present{background:#e6f7ed;color:#12251a;font-weight:700}#settings{position:absolute;right:22px;top:65px;width:min(340px,calc(100vw - 44px));box-sizing:border-box;padding:20px;border:1px solid #ffffff26;border-radius:20px;background:#14151df5;box-shadow:0 20px 70px #0009;backdrop-filter:blur(24px);display:grid;gap:12px;max-height:calc(100dvh - 85px);overflow:auto}#settings select{max-width:none;width:100%;font-size:14px}#settings .sectionLabel:not(:first-child){margin-top:10px;border-top:1px solid #ffffff16;padding-top:15px}#mixControls,#setup,#tools{display:grid;gap:9px;color:#e6e7ed}#mixControls label{display:flex;justify-content:space-between}#intensity{width:100%;margin:0;padding:0}#setup input{min-width:0;width:100%;box-sizing:border-box}#tools label{display:flex;align-items:center;justify-content:space-between}.hint{font-size:11px;color:#a5a9b7;line-height:1.5;margin:0}body.idle header{opacity:1;pointer-events:auto}body.idle{cursor:auto}body:has(#settings:not([hidden])) header{opacity:1;pointer-events:auto}
 body #player,body.orbit #player,body.flow #player,body.fullkin #player{position:fixed;left:50%;right:auto;top:auto;bottom:18px;translate:-50% 0;width:min(660px,calc(100vw - 36px));z-index:10}body #art{display:none!important}#panel{display:grid;grid-template-columns:minmax(100px,1fr) minmax(100px,1.2fr);gap:4px 18px;align-items:center;margin:0;padding:12px 18px;border-radius:20px;background:#14151de8;border:1px solid #ffffff24;box-shadow:0 8px 32px #0007} .trackInfo{display:flex;align-items:center;gap:10px;grid-row:1 / 3;min-width:0}.trackInfo>div{min-width:0}#miniArt{width:46px;height:46px;object-fit:cover;border-radius:9px;background:#343742}#miniArt:not([src]){display:none}#seek{margin:4px 0 0;width:100%}#panel>.row:last-child{grid-column:1 / -1;justify-content:center;gap:22px}#panel button{color:#f5f5fa}#title{color:#fff}#artist,#at,#len{color:#b9bdc9}#msg{bottom:150px;top:auto;z-index:3;color:#eee;pointer-events:none}body.flow{transform:none}body.flow #sky,body.flow #bg,body.flow #clock{transform:translate3d(var(--shake-x,0px),var(--shake-y,0px),0) rotate(var(--shake-r,0deg)) scale(var(--shake-z,1));transform-origin:center}body.present header,body.present #player,body.present #deck,body.present #msg{display:none!important}#exitPresent{position:fixed;top:12px;right:12px;z-index:30;background:#14151dcc;color:white;opacity:.25;transition:opacity .2s}#exitPresent:hover,#exitPresent:focus-visible{opacity:1}body.present #clock{opacity:.7}body.present.idle #exitPresent{opacity:0}body.present.idle{cursor:none}body.present.idle #exitPresent:focus-visible{opacity:1}body.orbit #deck{z-index:4}body.orbit #queueNav{bottom:145px}body.orbit #queueStatus{bottom:175px}
 @media(max-width:700px){header{padding:10px;gap:6px}.brand b{font-size:16px}.brand small{font-size:8px}#now{display:none}#settingsToggle{margin-left:auto}#settings{right:10px;top:58px;width:min(340px,calc(100vw - 20px))}body #player,body.orbit #player,body.flow #player,body.fullkin #player{bottom:8px;width:calc(100vw - 20px)}#panel{padding:10px;gap:4px 10px}#panel>.row:last-child{gap:15px}body.orbit #deck{bottom:145px}body.orbit #queueNav{bottom:8px}body.orbit #queueStatus{bottom:0}#msg{bottom:140px}}@media(prefers-reduced-motion:reduce){body.flow #sky,body.flow #bg,body.flow #clock{transform:none!important}*{scroll-behavior:auto!important}}
+
+#customLayout{display:grid;gap:10px}#customLayout label{display:flex;justify-content:space-between;font-size:12px;color:#dce0ea}#customLayout input[type=range]{width:100%;padding:0;margin:0;accent-color:#b9f5d3}#customLayout output{font-variant-numeric:tabular-nums;color:#b9f5d3}#customLayout select{font-size:12px}body #player,body.orbit #player,body.flow #player,body.fullkin #player{width:min(var(--player-width,660px),calc(100vw - 20px))}#panel{padding:var(--panel-pad,12px) 18px;border-radius:var(--panel-radius,20px);background:rgba(20,21,29,var(--panel-opacity,.91))}#title{font-size:calc(16px * var(--ui-scale,1))}#artist,#at,#len{font-size:calc(12px * var(--ui-scale,1))}#panel .row button{width:calc(36px * var(--ui-scale,1));height:calc(36px * var(--ui-scale,1))}#panel .row #play{width:calc(44px * var(--ui-scale,1));height:calc(44px * var(--ui-scale,1))}#settings{width:min(var(--settings-width,340px),calc(100vw - 20px))}body.hide-clock #clock{display:none}body.big #clock{top:9vh}body.big #clock #time{font-size:clamp(32px,6vh,65px)}body.big::after{box-shadow:inset 0 0 24px #ffffff30}body #player{max-height:40vh;overflow:auto}#panel{box-sizing:border-box}#settings{scrollbar-width:thin} @media(max-width:500px){#panel{padding:8px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#panel>.row:last-child{gap:6px}}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=Inter:wght@200;400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
 <body class="paused">
 <header>
-  <div class="brand"><b>LYRIC<span>SYNC</span></b><small>VISUAL STUDIO / 02</small></div><strong id="now" role="status">Ready to play</strong><button id="settingsToggle" aria-expanded="false" aria-controls="settings">Settings</button><button id="present" aria-pressed="false">Present</button>
+  <div class="brand"><b>LYRIC<span>SYNC</span></b><small>VISUAL STUDIO / 03</small></div><strong id="now" role="status">Ready to play</strong><button id="settingsToggle" aria-expanded="false" aria-controls="settings">Settings</button><button id="present" aria-pressed="false">Present</button>
   <div id="settings" hidden><div class="sectionLabel">01 / VISUAL STYLE</div><select id="style" aria-label="Lyrics style"><option value="stars">Stars</option><option value="orbit">Adaptive Orbit</option><option value="big">Kinetic Type</option><option value="fullkin">Fullscreen Kinetic</option><option value="flow">Cinematic Word Flow</option></select><div class="sectionLabel">02 / MOTION</div><span id="mixControls"><label for="intensity">Intensity <output id="fxValue">65%</output></label><input id="intensity" type="range" min="0" max="100" value="65"><button id="cycle" aria-pressed="false">Auto mix</button></span>
-  <div class="sectionLabel">03 / CONNECTION</div><span id="setup"><input id="cid" placeholder="Spotify Client ID" aria-label="Spotify Client ID"><button id="login">Connect Spotify</button><button id="demo">Preview visuals</button></span>
+  <div class="sectionLabel">03 / CUSTOM LAYOUT</div><div id="customLayout"><label for="lyricScale">Lyric size<output id="lyricScaleValue"></output></label><input type="range" id="lyricScale" min="50" max="180" value="100"><label for="lyricY">Lyric vertical position<output id="lyricYValue"></output></label><input type="range" id="lyricY" min="35" max="70" value="50"><label for="motionSpeed">Transition duration<output id="motionSpeedValue"></output></label><input type="range" id="motionSpeed" min="50" max="180" value="100"><label for="playerWidth">Player box width<output id="playerWidthValue"></output></label><input type="range" id="playerWidth" min="280" max="1000" value="660"><label for="panelPad">Player box padding<output id="panelPadValue"></output></label><input type="range" id="panelPad" min="6" max="30" value="12"><label for="uiScale">Player text & controls<output id="uiScaleValue"></output></label><input type="range" id="uiScale" min="75" max="140" value="100"><label for="panelOpacity">Player opacity<output id="panelOpacityValue"></output></label><input type="range" id="panelOpacity" min="25" max="100" value="91"><label for="settingsWidth">Settings box width<output id="settingsWidthValue"></output></label><input type="range" id="settingsWidth" min="280" max="540" value="340"><label for="clockVisible">Show clock <input id="clockVisible" type="checkbox" checked></label><label for="lyricColor">Lyric color</label><select id="lyricColor"><option value="album">Album colors</option><option value="white">Clean white</option></select><button id="resetLayout">Reset layout</button></div><div class="sectionLabel">04 / CONNECTION</div><span id="setup"><input id="cid" placeholder="Spotify Client ID" aria-label="Spotify Client ID"><button id="login">Connect Spotify</button><button id="demo">Preview visuals</button></span>
   <span id="tools" hidden><label title="Set song tempo manually">BPM <input id="bpm" type="number" min="40" max="240" value="100" style="width:65px"></label> <button id="tap">Tap beat</button> <button id="early">Lyrics sooner</button> <button id="late">Lyrics later</button> <button id="out">Log out</button></span>
 <p class="hint">Space: play / pause in preview · Esc: exit presentation</p></div></header><button id="exitPresent" hidden>Exit presentation</button>
 <img id="bg" alt=""><div class="glow" id="g1"></div><div class="glow" id="g2"></div>
@@ -175,6 +177,25 @@ const SCOPE = 'user-read-playback-state user-modify-playback-state user-read-cur
 const redirect = location.origin + location.pathname;
 const load = k => localStorage.getItem(k);
 const save = (k, v) => localStorage.setItem(k, v);
+
+const layoutDefaults = {"lyricScale": 100, "lyricY": 50, "motionSpeed": 100, "playerWidth": 660, "panelPad": 12, "uiScale": 100, "panelOpacity": 91, "settingsWidth": 340};
+const layout = {};
+function applyLayout(){
+ const st=document.body.style;
+ for(const [key,def] of Object.entries(layoutDefaults)){
+  const el=$(key); layout[key]=Number(el.value); $(key+'Value').value=el.value+(['playerWidth','panelPad','settingsWidth'].includes(key)?'px':'%');
+ }
+ st.setProperty('--player-width',layout.playerWidth+'px');st.setProperty('--panel-pad',layout.panelPad+'px');st.setProperty('--ui-scale',layout.uiScale/100);st.setProperty('--panel-opacity',layout.panelOpacity/100);st.setProperty('--settings-width',layout.settingsWidth+'px');
+ document.body.classList.toggle('hide-clock',!$('clockVisible').checked);
+}
+for(const [key,def] of Object.entries(layoutDefaults)){const el=$(key);el.value=load('studio3:'+key)??def;el.oninput=()=>{save('studio3:'+key,el.value);applyLayout();};}
+$('clockVisible').checked=load('studio3:clock')!=='false';$('clockVisible').onchange=()=>{save('studio3:clock',$('clockVisible').checked);applyLayout();};
+$('lyricColor').value=load('studio3:color')==='white'?'white':'album';$('lyricColor').onchange=()=>save('studio3:color',$('lyricColor').value);
+$('resetLayout').onclick=()=>{for(const [key,def] of Object.entries(layoutDefaults)){$(key).value=def;save('studio3:'+key,def);} $('clockVisible').checked=true;$('lyricColor').value='album';save('studio3:clock',true);save('studio3:color','album');applyLayout();};
+applyLayout();
+const lyricScale=()=>layout.lyricScale/100;
+const lyricInk=()=> $('lyricColor').value==='white'?'#fff':beatColor;
+
 let track = null, lines = [], words = [], progress = 0, stamp = 0, playing = false, offset = 0;
 
 const b64 = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
@@ -254,9 +275,9 @@ function draw(now) {
     c.fillStyle = on ? beatColor : '#f3dcc0';
     c.beginPath(); c.arc(p.x, p.y, 2.5, 0, 7); c.fill();
     const grow = on ? t : 0;
-    c.font = `${on ? 700 : 500} ${on ? 16 + grow * Math.max(18, innerWidth * .022) : 14}px system-ui`;
+    c.font = `${on ? 700 : 500} ${on ? (16 + grow * Math.max(18, innerWidth * .022))*lyricScale() : 14*lyricScale()}px system-ui`;
     c.shadowColor = beatColor; c.shadowBlur = on ? 18 : 0;
-    c.fillText(words[i].text, p.x, p.y + (on ? 52 : 20));
+    c.fillStyle=$('lyricColor').value==='white'?'#fff':c.fillStyle; c.fillText(words[i].text, p.x, p.y + (on ? 52 : 20));
     if (on) {
       c.strokeStyle = '#ffe9a0';
       c.beginPath(); c.arc(p.x, p.y, 16, 0, 7); c.stroke();
@@ -417,10 +438,10 @@ function shakeScreen(now,cur){
  st.setProperty('--shake-r',r+'deg');st.setProperty('--shake-z',String(z));
 }
 function drawWordFlow(now,cur){
- const w=innerWidth,h=innerHeight,base=Math.min(w*.24,h*.30),mid=w*.5,cy=h*.69;
+ const w=innerWidth,h=innerHeight,base=Math.min(w*.24,h*.30)*lyricScale(),mid=w*.5,cy=h*.69;
  const quiet=reduced.matches,fx=quiet?0:Math.max(0,Math.min(1,Number($('intensity').value)/100));
  const span=cur<0?600:Math.max(90,(words[cur+1]?.ms??words[cur].ms+600)-words[cur].ms);
- const age=cur<0?600:Math.max(0,now-words[cur].ms),dur=Math.min(850,span);
+ const age=cur<0?600:Math.max(0,now-words[cur].ms),dur=Math.max(80,Math.min(1100,span*layout.motionSpeed/100));
  const u=quiet?1:Math.min(1,age/dur),p=u*u*u*(u*(u*6-15)+10);
  const shake=fx*Math.exp(-age/65)*Math.sin(Math.PI*Math.min(1,age/35));
  const sx=Math.sin(age*.065)*shake*base*.085,sy=Math.sin(age*.083)*shake*base*.055;
@@ -477,45 +498,45 @@ function drawFullKinetic(now,cur){
    for(let j=i;j<=cur;j++){
      const end=j<cur?words[j+1].ms:now;
      const gap=Math.max(70,(words[j+1]?.ms??words[j].ms+650)-words[j].ms);
-     const duration=Math.min(680,Math.max(170,gap*1.15));
+     const duration=Math.min(680,Math.max(90,gap*1.15*layout.motionSpeed/100));
      const u=quiet?1:smooth((end-words[j].ms)/duration);
      const z=pose(j-i,i);v=v.map((n,k)=>n+(z[k]-n)*u);
    }
    if(v[4]<.005)continue;
-   const word=words[i].text;let size=Math.min(H*v[2],W*.48);
+   const word=words[i].text;let size=Math.min(H*v[2],W*.48)*lyricScale();
    c.font=`800 ${size}px system-ui`;size*=Math.min(1,W*v[3]/Math.max(1,c.measureText(word).width));
    c.font=`800 ${size}px system-ui`;
    const half=c.measureText(word).width/2,margin=W*.035;
    const x=Math.max(half+margin,Math.min(W-half-margin,W*v[0]));
    c.save();c.translate(x,H*v[1]);c.rotate(quiet?0:v[5]);c.globalAlpha=v[4];
-   c.fillStyle=beatColor;c.shadowColor=beatColor;c.shadowBlur=fx*18*v[4]*v[4];
+   c.fillStyle=lyricInk();c.shadowColor=lyricInk();c.shadowBlur=fx*18*v[4]*v[4];
    c.fillText(word,0,0);c.restore();
  }
  c.restore();
 }
 
-function drawBig(now, cur) {
-  const wide = innerWidth > 700, mid = innerWidth * (wide ? .63 : .5);
-  const room = innerWidth * (wide ? .66 : .9), big = Math.min(innerWidth * .1, innerHeight * .15);
-  c.textAlign = 'center'; c.fillStyle = beatColor; c.shadowColor = beatColor;
-  const t = ease((now - words[cur]?.ms) / 380);
-  const sizes = [1, .46, .3, .2, .14], alphas = [1, .7, .38, .16, 0], rise = [0, .85, 1.35, 1.7, 2];
-  const mix = (list, back) => back ? list[back - 1] + (list[back] - list[back - 1]) * t : list[0];
-  for (let back = 4; back >= 0; back--) {
-    const i = cur - back;
-    if (i < 0) continue;
-    let size = big * (back ? mix(sizes, back) : .6 + .4 * t);
-    c.font = `800 ${size}px system-ui`;
-    const w = c.measureText(words[i].text).width;
-    if (w > room) { size *= room / w; c.font = `800 ${size}px system-ui`; }
-    c.globalAlpha = back ? mix(alphas, back) : t;
-    c.shadowBlur = back ? 0 : 18;
-    const side = (rand(i) - .5) * big * 1.6;
-    const x = mid + (back > 1 ? side : back ? side * t : 0);
-    const y = back ? mix(rise, back) : -.25 * (1 - t);
-    c.fillText(words[i].text, x, innerHeight * .62 - y * big);
+function drawBig(now,cur){
+ if(cur<0)return;
+ const W=innerWidth,H=innerHeight,mid=W/2,cy=H*layout.lyricY/100;
+ const big=Math.min(W*.15,H*.20)*lyricScale(),room=W*.92;
+ const quiet=reduced.matches,fx=quiet?0:Number($('intensity').value)/100;
+ const sizes=[1,.46,.30,.20,.12,.07],alphas=[1,.72,.40,.18,.06,0],rise=[0,.85,1.35,1.70,2,2.3];
+ const pose=(k,i)=>k<0?[.65,0,-.35,0]:[sizes[Math.min(k,5)],alphas[Math.min(k,5)],rise[Math.min(k,5)],k?(rand(i)-.5)*1.6:0];
+ c.save();c.textAlign='center';c.textBaseline='middle';c.fillStyle=lyricInk();c.shadowColor=lyricInk();
+ for(let i=Math.max(0,cur-5);i<=cur;i++){
+  let v=pose(-1,i);
+  for(let j=i;j<=cur;j++){
+   const end=j<cur?words[j+1].ms:now,gap=Math.max(80,(words[j+1]?.ms??words[j].ms+600)-words[j].ms);
+   const dur=Math.max(90,Math.min(900,gap*.95*layout.motionSpeed/100));
+   const t=quiet?1:Math.max(0,Math.min(1,(end-words[j].ms)/dur)),u=t*t*(3-2*t),z=pose(j-i,i);
+   v=v.map((n,k)=>n+(z[k]-n)*u);
   }
-  c.globalAlpha = 1; c.shadowBlur = 0;
+  if(v[1]<.005)continue;
+  let size=big*v[0];c.font=`800 ${size}px system-ui`;size*=Math.min(1,room/Math.max(1,c.measureText(words[i].text).width));c.font=`800 ${size}px system-ui`;
+  const half=c.measureText(words[i].text).width/2,x=Math.max(half+W*.04,Math.min(W-half-W*.04,mid+v[3]*big));
+  c.globalAlpha=v[1];c.shadowBlur=fx*18*v[1]*v[1];c.fillText(words[i].text,x,cy-v[2]*big);
+ }
+ c.restore();
 }
 
 let colors = ['#ff3355', '#ffb52e'];
@@ -720,12 +741,12 @@ function drawOrbit(now, cur) {
     c.globalAlpha=.24;c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke();
   }
   c.globalAlpha=1;
-  c.textAlign = 'center'; c.fillStyle = beatColor; c.shadowColor = beatColor;
+  c.textAlign = 'center'; c.fillStyle = lyricInk(); c.shadowColor = lyricInk();
   for (let i = Math.max(0, cur - 4); i <= cur; i++) {
     const on = i === cur, grow = on ? ease((now - words[i].ms) / 350) : 1;
     const [x, y] = at((i * .9 + phase*.4) % (Math.PI*2));
     c.globalAlpha = (1 - (cur - i) * .18) * grow;
-    c.font = `${on ? 700 : 500} ${on ? 16 + grow * 15 + pulse * 4 : 13}px system-ui`;
+    c.font = `${on ? 700 : 500} ${on ? (16 + grow * 15 + pulse * 4)*lyricScale() : 13*lyricScale()}px system-ui`;
     c.beginPath(); c.arc(x, y, on ? 6 + pulse * 3 : 3, 0, 7); c.fill();
     c.fillText(words[i].text, x, y - 16);
   }

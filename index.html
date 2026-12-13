@@ -240,8 +240,8 @@ function toWords(ls) {
 // Fixed pseudo-random spot per word, so the constellation stays put.
 const rand = n => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
 const spot = i => ({
-  x: innerWidth * (innerWidth > 700 ? .63 + .24 * Math.sin(i * .9) + (rand(i) - .5) * .1 : .5 + .29 * Math.sin(i * .9)),
-  y: innerHeight * (.6 + (rand(i + 99) - .5) * .36) });
+  x: innerWidth * (.5 + .26 * Math.sin(i * .9) + (rand(i) - .5) * .06),
+  y: innerHeight * (layout.lyricY/100 + (rand(i + 99) - .5) * .36) });
 
 const sky = $('sky'), c = sky.getContext('2d');
 function draw(now) {
@@ -273,16 +273,16 @@ function draw(now) {
       c.beginPath(); c.moveTo(q.x, q.y); c.lineTo(q.x + (p.x - q.x) * t, q.y + (p.y - q.y) * t); c.stroke();
     }
     c.fillStyle = on ? beatColor : '#f3dcc0';
-    c.beginPath(); c.arc(p.x, p.y, 2.5, 0, 7); c.fill();
+    c.beginPath(); c.arc(p.x, p.y, 3.2, 0, 7); c.fill();
     const grow = on ? t : 0;
-    c.font = `${on ? 700 : 500} ${on ? (16 + grow * Math.max(18, innerWidth * .022))*lyricScale() : 14*lyricScale()}px system-ui`;
+    c.font = `${on ? 700 : 500} ${on ? (19 + grow * Math.max(22, innerWidth * .027))*lyricScale() : 17*lyricScale()}px system-ui`;
     c.shadowColor = beatColor; c.shadowBlur = on ? 18 : 0;
     c.fillStyle=$('lyricColor').value==='white'?'#fff':c.fillStyle; c.fillText(words[i].text, p.x, p.y + (on ? 52 : 20));
     if (on) {
       c.strokeStyle = '#ffe9a0';
-      c.beginPath(); c.arc(p.x, p.y, 16, 0, 7); c.stroke();
-      c.beginPath(); c.moveTo(p.x, p.y - 12);
-      for (const [dx, dy] of [[12, 0], [0, 12], [-12, 0], [0, -12]]) c.quadraticCurveTo(p.x, p.y, p.x + dx, p.y + dy);
+      c.beginPath(); c.arc(p.x, p.y, 20, 0, 7); c.stroke();
+      c.beginPath(); c.moveTo(p.x, p.y - 15);
+      for (const [dx, dy] of [[15, 0], [0, 15], [-15, 0], [0, -15]]) c.quadraticCurveTo(p.x, p.y, p.x + dx, p.y + dy);
       c.fill();
     }
     c.shadowBlur = 0;
@@ -515,28 +515,29 @@ function drawFullKinetic(now,cur){
  c.restore();
 }
 
-function drawBig(now,cur){
- if(cur<0)return;
- const W=innerWidth,H=innerHeight,mid=W/2,cy=H*layout.lyricY/100;
- const big=Math.min(W*.15,H*.20)*lyricScale(),room=W*.92;
- const quiet=reduced.matches,fx=quiet?0:Number($('intensity').value)/100;
- const sizes=[1,.46,.30,.20,.12,.07],alphas=[1,.72,.40,.18,.06,0],rise=[0,.85,1.35,1.70,2,2.3];
- const pose=(k,i)=>k<0?[.65,0,-.35,0]:[sizes[Math.min(k,5)],alphas[Math.min(k,5)],rise[Math.min(k,5)],k?(rand(i)-.5)*1.6:0];
- c.save();c.textAlign='center';c.textBaseline='middle';c.fillStyle=lyricInk();c.shadowColor=lyricInk();
- for(let i=Math.max(0,cur-5);i<=cur;i++){
-  let v=pose(-1,i);
-  for(let j=i;j<=cur;j++){
-   const end=j<cur?words[j+1].ms:now,gap=Math.max(80,(words[j+1]?.ms??words[j].ms+600)-words[j].ms);
-   const dur=Math.max(90,Math.min(900,gap*.95*layout.motionSpeed/100));
-   const t=quiet?1:Math.max(0,Math.min(1,(end-words[j].ms)/dur)),u=t*t*(3-2*t),z=pose(j-i,i);
-   v=v.map((n,k)=>n+(z[k]-n)*u);
+function drawBig(now, cur) {
+  if(cur<0)return;
+  const mid = innerWidth * .5;
+  const room = innerWidth * .9, big = Math.min(innerWidth * .15, innerHeight * .20)*lyricScale();
+  c.textAlign = 'center'; c.fillStyle = lyricInk(); c.shadowColor = lyricInk(); c.textBaseline = "middle";
+  const t = reduced.matches ? 1 : ease((now - words[cur]?.ms) / (380*layout.motionSpeed/100));
+  const sizes = [1, .46, .3, .2, .14], alphas = [1, .7, .38, .16, 0], rise = [0, .85, 1.35, 1.7, 2];
+  const mix = (list, back) => back ? list[back - 1] + (list[back] - list[back - 1]) * t : list[0];
+  for (let back = 4; back >= 0; back--) {
+    const i = cur - back;
+    if (i < 0) continue;
+    let size = big * (back ? mix(sizes, back) : .6 + .4 * t);
+    c.font = `800 ${size}px system-ui`;
+    const w = c.measureText(words[i].text).width;
+    if (w > room) { size *= room / w; c.font = `800 ${size}px system-ui`; }
+    c.globalAlpha = back ? mix(alphas, back) : t;
+    c.shadowBlur = back ? 0 : 18*Number($("intensity").value)/100;
+    const side = (rand(i) - .5) * big * 1.6;
+    const x = mid + (back > 1 ? side : back ? side * t : 0);
+    const y = back ? mix(rise, back) : -.25 * (1 - t);
+    c.fillText(words[i].text, x, innerHeight * layout.lyricY/100 - y * big);
   }
-  if(v[1]<.005)continue;
-  let size=big*v[0];c.font=`800 ${size}px system-ui`;size*=Math.min(1,room/Math.max(1,c.measureText(words[i].text).width));c.font=`800 ${size}px system-ui`;
-  const half=c.measureText(words[i].text).width/2,x=Math.max(half+W*.04,Math.min(W-half-W*.04,mid+v[3]*big));
-  c.globalAlpha=v[1];c.shadowBlur=fx*18*v[1]*v[1];c.fillText(words[i].text,x,cy-v[2]*big);
- }
- c.restore();
+  c.globalAlpha = 1; c.shadowBlur = 0; c.textBaseline = "alphabetic";
 }
 
 let colors = ['#ff3355', '#ffb52e'];

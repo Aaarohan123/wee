@@ -23,6 +23,16 @@ input,button{font:inherit;padding:6px 10px;border-radius:8px;border:1px solid #f
 button{cursor:pointer}
 [hidden]{display:none!important}
 #setup{display:flex;gap:10px;flex-wrap:wrap}
+#player{position:fixed;left:3vw;top:50%;translate:0 -50%;width:min(22vw,280px);z-index:1}
+#art{display:block;width:100%;border-radius:12px}
+#panel{margin-top:12px;padding:14px;border-radius:14px;background:#f3dcc01a;backdrop-filter:blur(12px)}
+#title,#artist{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#artist{opacity:.65;font-size:13px}
+#seek{display:block;width:100%;height:4px;margin:12px 0 4px;accent-color:#ffd166}
+.row{display:flex;justify-content:space-between;align-items:center;font-size:12px}
+.row button{border:0;background:none;font-size:20px;padding:4px}
+.row button[aria-pressed=true]{color:#ffd166}
+@media(max-width:700px){#player{left:4vw;right:4vw;width:auto;top:auto;bottom:12px;translate:none}#art{display:none}#msg{bottom:auto;top:40vh}}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
 </head>
@@ -34,10 +44,26 @@ button{cursor:pointer}
 </header>
 <div class="glow" id="g1"></div><div class="glow" id="g2"></div>
 <canvas id="sky"></canvas>
+<aside id="player" hidden>
+  <img id="art" alt="Album cover">
+  <div id="panel">
+    <div id="title"></div><div id="artist"></div>
+    <progress id="seek" max="1" value="0"></progress>
+    <div class="row"><span id="at"></span><span id="len"></span></div>
+    <div class="row">
+      <button id="shuffle" aria-label="Shuffle">🔀︎</button>
+      <button id="prev" aria-label="Previous">⏮︎</button>
+      <button id="play" aria-label="Play or pause">⏯︎</button>
+      <button id="next" aria-label="Next">⏭︎</button>
+      <button id="repeat" aria-label="Repeat">🔁︎</button>
+    </div>
+  </div>
+</aside>
 <div id="clock"><div id="date"></div><div id="time"></div></div>
 <div id="msg">Connect Spotify, then play a song.</div>
 <script>
 const $ = id => document.getElementById(id);
+const SCOPE = 'user-read-playback-state user-modify-playback-state';
 const redirect = location.origin + location.pathname;
 const load = k => localStorage.getItem(k);
 const save = (k, v) => localStorage.setItem(k, v);
@@ -50,11 +76,11 @@ $('login').onclick = async () => {
   const cid = $('cid').value.trim();
   if (!cid) return say('Paste your Client ID first.');
   const verifier = b64(crypto.getRandomValues(new Uint8Array(48)));
-  save('cid', cid); save('verifier', verifier);
+  save('cid', cid); save('verifier', verifier); save('scope', SCOPE);
   const challenge = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
   location.href = 'https://accounts.spotify.com/authorize?' + new URLSearchParams({
     client_id: cid, response_type: 'code', redirect_uri: redirect,
-    scope: 'user-read-currently-playing', code_challenge_method: 'S256', code_challenge: challenge });
+    scope: SCOPE, code_challenge_method: 'S256', code_challenge: challenge });
 };
 $('out').onclick = () => { ['access','refresh','expires'].forEach(k => localStorage.removeItem(k)); location.reload(); };
 $('early').onclick = () => offset += 250;
@@ -85,7 +111,7 @@ function toWords(ls) {
 // Fixed pseudo-random spot per word, so the constellation stays put.
 const rand = n => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
 const spot = i => ({
-  x: innerWidth * (.5 + .29 * Math.sin(i * .9) + (rand(i) - .5) * .12),
+  x: innerWidth * (innerWidth > 700 ? .63 + .24 * Math.sin(i * .9) + (rand(i) - .5) * .1 : .5 + .29 * Math.sin(i * .9)),
   y: innerHeight * (.6 + (rand(i + 99) - .5) * .36) });
 
 const sky = $('sky'), c = sky.getContext('2d');
@@ -164,21 +190,46 @@ async function changeTrack(item) {
   } catch { if (track === item.id) { say('Could not load lyrics. Retrying…'); track = null; } }
 }
 
+let state = {}, duration = 1;
+const time = ms => Math.floor(ms / 60000) + ':' + String(Math.floor(ms / 1000) % 60).padStart(2, '0');
+function showPlayer(d) {
+  state = d; duration = d.item.duration_ms;
+  $('player').hidden = false;
+  const src = d.item.album.images[0]?.url;
+  if (src && $('art').src !== src) $('art').src = src;
+  $('title').textContent = d.item.name;
+  $('artist').textContent = d.item.artists.map(a => a.name).join(', ');
+  $('len').textContent = time(duration);
+  $('play').textContent = d.is_playing ? '⏸︎' : '▶︎';
+  $('shuffle').setAttribute('aria-pressed', d.shuffle_state);
+  $('repeat').setAttribute('aria-pressed', d.repeat_state !== 'off');
+}
+async function control(path, method = 'PUT') {
+  const r = await fetch('https://api.spotify.com/v1/me/player/' + path, { method, headers: { Authorization: 'Bearer ' + load('access') } });
+  if (!r.ok) $('now').textContent = 'Spotify could not do that. Controls need Premium and an active device.';
+}
+$('play').onclick = () => control(state.is_playing ? 'pause' : 'play');
+$('prev').onclick = () => control('previous', 'POST');
+$('next').onclick = () => control('next', 'POST');
+$('shuffle').onclick = () => control('shuffle?state=' + !state.shuffle_state);
+$('repeat').onclick = () => control('repeat?state=' + (state.repeat_state === 'off' ? 'context' : 'off'));
+
 async function poll() {
   let wait = 3000;
   try {
     if (Date.now() > +load('expires')) await getToken({ grant_type: 'refresh_token', refresh_token: load('refresh') });
     const sent = performance.now();
-    const r = await fetch('https://api.spotify.com/v1/me/player/currently-playing', { headers: { Authorization: 'Bearer ' + load('access') } });
+    const r = await fetch('https://api.spotify.com/v1/me/player', { headers: { Authorization: 'Bearer ' + load('access') } });
     if (r.status === 429) wait = (+r.headers.get('Retry-After') || 10) * 1000;
     else if (r.status === 401) save('expires', 0);
     else if (r.status === 403) { say('Spotify refused access. Check that the app owner has Premium and your account is listed under User Management.'); wait = 30000; }
-    else if (r.status === 204) { playing = false; track = null; say('Nothing is playing.'); }
+    else if (r.status === 204) { playing = false; track = null; $('player').hidden = true; say('Nothing is playing.'); }
     else if (r.ok) {
       const d = await r.json();
       if (d.item?.type === 'track') {
         playing = d.is_playing; progress = d.progress_ms;
         stamp = (sent + performance.now()) / 2;
+        showPlayer(d);
         if (d.item.id !== track) changeTrack(d.item);
       }
     }
@@ -187,6 +238,8 @@ async function poll() {
 }
 
 function tick() {
+  const at = Math.min(duration, progress + (playing ? performance.now() - stamp : 0));
+  $('seek').value = at / duration; $('at').textContent = time(at);
   draw(progress + (playing ? performance.now() - stamp : 0) + offset);
   requestAnimationFrame(tick);
 }
@@ -198,6 +251,7 @@ function tick() {
     try { await getToken({ grant_type: 'authorization_code', code, redirect_uri: redirect, code_verifier: load('verifier') }); }
     catch (e) { return say(e.message); }
   }
+  if (load('scope') !== SCOPE) localStorage.removeItem('refresh');
   if (load('refresh')) { $('setup').hidden = true; $('tools').hidden = false; say('Play a song in Spotify.'); poll(); tick(); }
 })();
 </script>

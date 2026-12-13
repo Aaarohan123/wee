@@ -128,13 +128,14 @@ body.orbit #player{width:clamp(205px,20vw,290px);right:24px;bottom:8vh}#title{fo
 body.scrapbook #clock #time,body.scrapbook #date{color:#fff;text-shadow:0 2px 12px #0009}body.scrapbook #clock{top:5vh}body.scrapbook #clock #time{font-size:clamp(32px,6vh,65px)}body.scrapbook #deck{display:none}body.scrapbook #player{bottom:2vh}body.scrapbook #msg{color:white;text-shadow:0 2px 8px #000}
 body.motion #deck{display:none}body.motion #clock{top:8vh}body.motion #clock #time{font-size:clamp(32px,6vh,65px)}body.motion #player{bottom:2vh}body.motion::after{box-shadow:none}body.motion #msg{color:white;text-shadow:0 2px 8px black}
 header select{max-width:190px} #intensity{width:75px;accent-color:var(--beat-color)} #mixControls{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:#fff} @media(max-width:700px){#mixControls{display:none}}
+body.flow #deck{display:none}body.flow #bg[src]{display:block;filter:blur(10px) brightness(.46) saturate(1.35)!important;animation:flowDrift 18s ease-in-out infinite alternate}body.flow #clock{top:12vh}body.flow #clock #time{font-family:Georgia,serif;font-style:italic;font-size:clamp(44px,8vh,92px)}body.flow #player{bottom:3vh}body.flow::after{box-shadow:inset 0 0 3px 2px #ffffffa0,inset 0 0 26px #ffffff45;z-index:4} @keyframes flowDrift{from{transform:scale(1.02) translateX(-1%)}to{transform:scale(1.13) translateX(1%)}}@media(prefers-reduced-motion:reduce){body.flow #bg[src]{animation:none}}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=Inter:wght@200;400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
 <body class="paused">
 <header>
   <strong id="now">Synced lyrics</strong>
-  <select id="style" aria-label="Lyrics style"><option value="stars">Stars</option><option value="orbit">Adaptive Orbit</option><option value="big">Kinetic Type</option><option value="scrap3d">Memory Film 3D</option><option value="motion3d">Dream Pop 3D</option><option value="chrome">Liquid Chrome</option><option value="aurora">Aurora Glass</option><option value="impact">Impact / Bass Type</option><option value="ribbon">Ribbon Rush</option><option value="echo">Echo Chamber 3D</option><option value="paper">Paper Cut Pop</option><option value="velocity">Velocity / Light Speed</option></select><span id="mixControls"><label for="intensity">FX</label><input id="intensity" type="range" min="0" max="100" value="65"><button id="cycle" aria-pressed="false">Auto mix</button></span>
+  <select id="style" aria-label="Lyrics style"><option value="stars">Stars</option><option value="orbit">Adaptive Orbit</option><option value="big">Kinetic Type</option><option value="flow">Cinematic Word Flow</option></select><span id="mixControls"><label for="intensity">FX</label><input id="intensity" type="range" min="0" max="100" value="65"><button id="cycle" aria-pressed="false">Auto mix</button></span>
   <span id="setup"><input id="cid" placeholder="Spotify Client ID" aria-label="Spotify Client ID"><button id="login">Connect Spotify</button><button id="demo">Preview visuals</button></span>
   <span id="tools" hidden><label title="Set song tempo manually">BPM <input id="bpm" type="number" min="40" max="240" value="100" style="width:65px"></label> <button id="tap">Tap beat</button> <button id="early">Lyrics sooner</button> <button id="late">Lyrics later</button> <button id="out">Log out</button></span>
 </header>
@@ -220,6 +221,7 @@ function draw(now) {
   c.clearRect(0, 0, innerWidth, innerHeight);
   let cur = -1;
   while (cur + 1 < words.length && words[cur + 1].ms <= now) cur++;
+  if ($('style').value === 'flow') return drawWordFlow(now, cur);
   if (document.body.classList.contains('big')) return drawBig(now, cur);
   if (['impact','ribbon','echo','paper','velocity'].includes($('style').value)) return drawKinetic(now,cur,$('style').value);
   if (['chrome','aurora','tunnel','editorial','scrap3d','motion3d'].includes($('style').value)) return drawSpatial(now,cur,$('style').value);
@@ -270,7 +272,7 @@ onpointermove = onpointerdown = () => {
 };
 ondblclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
 
-const setStyle = v => { $('style').value = v; save('style', v); document.body.classList.toggle('motion',v==='motion'); document.body.classList.toggle('scrapbook',v==='scrapbook'); document.body.classList.toggle('big', v === 'big'); document.body.classList.toggle('orbit', !['stars','big'].includes(v)); };
+const setStyle = v => { $('style').value = v; save('style', v); document.body.classList.toggle('motion',v==='motion'); document.body.classList.toggle('scrapbook',v==='scrapbook'); document.body.classList.toggle('flow', v === 'flow'); document.body.classList.toggle('big', v === 'big'); document.body.classList.toggle('orbit', !['stars','big'].includes(v)); };
 $('style').onchange = e => setStyle(e.target.value);
 setStyle(Array.from($('style').options).some(o=>o.value===load('style')) ? load('style') : 'orbit');
 
@@ -380,6 +382,32 @@ function drawWave(now,cur){
  c.save();const grad=c.createLinearGradient(x-width/2,0,x+width/2,0);grad.addColorStop(0,'#ffffff00');grad.addColorStop(.5,beatColor);grad.addColorStop(1,'#ffffff00');c.strokeStyle=grad;c.shadowColor=beatColor;
  for(let k=0;k<5;k++){c.globalAlpha=(1-k*.17)*.8;c.shadowBlur=k?0:12;c.lineWidth=k?1:2;c.beginPath();for(let j=0;j<=180;j++){const u=j/180,xx=x-width/2+u*width,yy=wave(u)+Math.sin(u*Math.PI)*k*5;j?c.lineTo(xx,yy):c.moveTo(xx,yy);}c.stroke();}
  if(cur>=0){const t=reduced.matches?1:ease((now-words[cur].ms)/260);c.textAlign='center';c.textBaseline='bottom';for(let i=Math.max(0,cur-2);i<=Math.min(words.length-1,cur+2);i++){const d=i-cur,active=d===0,u=.5+d*.205-(1-t)*.035;let size=Math.min(r*.36,width*.12)*(active?(.85+.15*t+beatPulse*.08):.42);c.font=`${active?800:500} ${size}px Inter,system-ui`;const max=width*(active?.36:.17);if(c.measureText(words[i].text).width>max)size*=max/c.measureText(words[i].text).width;c.font=`${active?800:500} ${size}px Inter,system-ui`;c.globalAlpha=active?1:.48-Math.abs(d)*.12;c.fillStyle=active?beatColor:'#fff';c.shadowBlur=active?14:0;c.fillText(words[i].text,x-width/2+u*width,wave(u)-12);}}
+ c.restore();
+}
+
+function drawWordFlow(now,cur){
+ const w=innerWidth,h=innerHeight, base=Math.min(w*.115,h*.14,150), mid=w*.5, cy=h*.58;
+ const quiet=reduced.matches, motion=quiet?0:Math.max(0,Math.min(1,Number($('intensity').value)/Number($('intensity').max||100)));
+ c.save();
+ const drift=quiet?0:Math.sin(now/3800)*w*.13;
+ const glow=c.createRadialGradient(mid+drift,h*.45,0,mid+drift,h*.45,w*.58);
+ glow.addColorStop(0,'#bd274b35');glow.addColorStop(.48,'#a34a2920');glow.addColorStop(1,'#03050c66');c.fillStyle=glow;c.fillRect(0,0,w,h);
+ if(cur<0){c.restore();return;}
+ const span=Math.max(90,(words[cur+1]?.ms??words[cur].ms+600)-words[cur].ms);
+ const p=quiet?1:ease((now-words[cur].ms)/Math.min(230,span*.75));
+ const sizes=[1,.46,.29,.19,.12,0], rises=[0,.84,1.32,1.66,1.9,2.05], opacity=[1,.82,.48,.24,.09,0];
+ const interp=(a,k)=>a[k-1]+(a[k]-a[k-1])*p;
+ c.textAlign='center';c.textBaseline='middle';
+ for(let k=5;k>=0;k--){const i=cur-k;if(i<0)continue;
+  const text=words[i].text;let size=base*(k?interp(sizes,k):.72+.28*p+beatPulse*.045*motion);
+  if(size<2)continue;c.font=`800 ${size}px Inter, system-ui, sans-serif`;
+  const measured=c.measureText(text).width;if(measured>w*.86){size*=w*.86/measured;c.font=`800 ${size}px Inter, system-ui, sans-serif`;}
+  const x=mid+(k?(rand(i)-.5)*base*.65*p*motion:0), y=cy-(k?interp(rises,k):-(1-p)*.55*motion)*base;
+  c.save();c.translate(x,y);c.globalAlpha=k?interp(opacity,k):Math.min(1,.35+p);
+  c.fillStyle='#fff';c.shadowColor='#0009';c.shadowBlur=12;
+  if(!k&&!quiet){c.rotate((1-p)*.035*motion);c.filter=`blur(${(1-p)*7*motion}px)`;for(let j=4;j>0;j--){c.save();c.globalAlpha*=.065*motion;c.fillText(text,0,j*base*.065*(1-p));c.restore();}}
+  c.fillText(text,0,0);c.restore();
+ }
  c.restore();
 }
 

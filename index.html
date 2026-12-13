@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>LyricSync — Studio 3</title>
+<title>LyricSync — Studio 4</title>
 <style>
 body{margin:0;height:100vh;overflow:hidden;color:#f3dcc0;font-family:system-ui,sans-serif;background:#0d0b0c;box-shadow:none}
 .glow{position:fixed;border-radius:50%;filter:blur(70px);animation:drift 14s ease-in-out infinite alternate}
@@ -146,11 +146,11 @@ body #player,body.orbit #player,body.flow #player,body.fullkin #player{position:
 </head>
 <body class="paused">
 <header>
-  <div class="brand"><b>LYRIC<span>SYNC</span></b><small>VISUAL STUDIO / 03</small></div><strong id="now" role="status">Ready to play</strong><button id="settingsToggle" aria-expanded="false" aria-controls="settings">Settings</button><button id="present" aria-pressed="false">Present</button>
+  <div class="brand"><b>LYRIC<span>SYNC</span></b><small>VISUAL STUDIO / 04</small></div><strong id="now" role="status">Ready to play</strong><button id="settingsToggle" aria-expanded="false" aria-controls="settings">Settings</button><button id="present" aria-pressed="false">Present</button>
   <div id="settings" hidden><div class="sectionLabel">01 / VISUAL STYLE</div><select id="style" aria-label="Lyrics style"><option value="stars">Stars</option><option value="orbit">Adaptive Orbit</option><option value="big">Kinetic Type</option><option value="fullkin">Fullscreen Kinetic</option><option value="flow">Cinematic Word Flow</option></select><div class="sectionLabel">02 / MOTION</div><span id="mixControls"><label for="intensity">Intensity <output id="fxValue">65%</output></label><input id="intensity" type="range" min="0" max="100" value="65"><button id="cycle" aria-pressed="false">Auto mix</button></span>
   <div class="sectionLabel">03 / CUSTOM LAYOUT</div><div id="customLayout"><label for="lyricScale">Lyric size<output id="lyricScaleValue"></output></label><input type="range" id="lyricScale" min="50" max="180" value="100"><label for="lyricY">Lyric vertical position<output id="lyricYValue"></output></label><input type="range" id="lyricY" min="35" max="70" value="50"><label for="motionSpeed">Transition duration<output id="motionSpeedValue"></output></label><input type="range" id="motionSpeed" min="50" max="180" value="100"><label for="playerWidth">Player box width<output id="playerWidthValue"></output></label><input type="range" id="playerWidth" min="280" max="1000" value="660"><label for="panelPad">Player box padding<output id="panelPadValue"></output></label><input type="range" id="panelPad" min="6" max="30" value="12"><label for="uiScale">Player text & controls<output id="uiScaleValue"></output></label><input type="range" id="uiScale" min="75" max="140" value="100"><label for="panelOpacity">Player opacity<output id="panelOpacityValue"></output></label><input type="range" id="panelOpacity" min="25" max="100" value="91"><label for="settingsWidth">Settings box width<output id="settingsWidthValue"></output></label><input type="range" id="settingsWidth" min="280" max="540" value="340"><label for="clockVisible">Show clock <input id="clockVisible" type="checkbox" checked></label><label for="lyricColor">Lyric color</label><select id="lyricColor"><option value="album">Album colors</option><option value="white">Clean white</option></select><button id="resetLayout">Reset layout</button></div><div class="sectionLabel">04 / CONNECTION</div><span id="setup"><input id="cid" placeholder="Spotify Client ID" aria-label="Spotify Client ID"><button id="login">Connect Spotify</button><button id="demo">Preview visuals</button></span>
   <span id="tools" hidden><label title="Set song tempo manually">BPM <input id="bpm" type="number" min="40" max="240" value="100" style="width:65px"></label> <button id="tap">Tap beat</button> <button id="early">Lyrics sooner</button> <button id="late">Lyrics later</button> <button id="out">Log out</button></span>
-<p class="hint">Space: play / pause in preview · Esc: exit presentation</p></div></header><button id="exitPresent" hidden>Exit presentation</button>
+<p class="hint">Space: play / pause · N / P: next / previous · V: style · F: full screen · ← →: seek · Esc: exit</p></div></header><button id="exitPresent" hidden>Exit presentation</button>
 <img id="bg" alt=""><div class="glow" id="g1"></div><div class="glow" id="g2"></div>
 <canvas id="sky"></canvas>
 <div id="deck"><button id="vinyl" aria-label="Play or pause" title="Play or pause"><span id="record"><img id="label" alt=""></span></button><div id="queue" aria-label="Upcoming tracks"></div><div id="queueNav"><button id="queueBack" aria-label="Previous queue page">‹</button><span id="queuePage">Queue</span><button id="queueMore" aria-label="Next queue page">›</button></div><div id="queueStatus" role="status"></div></div>
@@ -749,32 +749,75 @@ function drawOrbit(now, cur) {
   c.globalAlpha = 1; c.shadowBlur = 0;
 }
 
+// LRCLIB can be slow or briefly overloaded, so every request has a timeout and retries.
+async function lrc(path, params) {
+  let why = 'no connection';
+  for (let n = 0; n < 3; n++) {
+    try {
+      const r = await fetch('https://lrclib.net/api/' + path + '?' + new URLSearchParams(params), { signal: AbortSignal.timeout(10000) });
+      if (r.ok) return await r.json();
+      if (r.status === 404 || r.status === 400) return null;
+      why = 'error ' + r.status;
+    } catch (e) { why = e.name === 'TimeoutError' ? 'timed out' : 'blocked or offline'; }
+    await new Promise(done => setTimeout(done, 1000 * (n + 1)));
+  }
+  throw new Error(why);
+}
 async function findLyrics(item) {
-  const q = { track_name: item.name, artist_name: item.artists[0].name };
-  const exact = await fetch('https://lrclib.net/api/get?' + new URLSearchParams({ ...q,
-    album_name: item.album.name, duration: Math.round(item.duration_ms / 1000) }));
-  if (exact.ok) { const d = await exact.json(); if (d.syncedLyrics) return d; }
-  const r = await fetch('https://lrclib.net/api/search?' + new URLSearchParams(q));
-  if (!r.ok) throw new Error('Lyrics service error');
-  const list = (await r.json()).filter(x => Math.abs(x.duration - item.duration_ms / 1000) < 4);
-  return list.find(x => x.syncedLyrics) || list[0];
+  const key = 'lrc:' + item.id;
+  try { const saved = JSON.parse(load(key)); if (saved) return saved; } catch {}
+  const artist = item.artists[0].name, secs = item.duration_ms / 1000;
+  // "Song - 2011 Remaster" or "Song (feat. X)" often only matches as "Song".
+  const clean = item.name.replace(/\s*[([](feat|ft|with)\b[^)\]]*[)\]]/ig, '').replace(/\s+-\s+.*(remaster|version|edit|mix|live|mono|stereo|from ).*$/i, '').trim() || item.name;
+  const tries = [
+    ['get', { track_name: item.name, artist_name: artist, album_name: item.album.name, duration: Math.round(secs) }],
+    ['search', { track_name: clean, artist_name: artist }],
+    ['search', { q: clean + ' ' + artist }]];
+  let plain = null, failure = null;
+  for (const [path, params] of tries) {
+    try {
+      const found = [await lrc(path, params)].flat().filter(Boolean)
+        .filter(x => x.instrumental || x.syncedLyrics || x.plainLyrics)
+        .filter(x => !x.duration || Math.abs(x.duration - secs) < 8)
+        .sort((a, b) => Math.abs(a.duration - secs) - Math.abs(b.duration - secs));
+      const synced = found.find(x => x.syncedLyrics);
+      if (synced) { try { save(key, JSON.stringify(synced)); } catch {} return synced; }
+      plain ||= found[0];
+    } catch (e) { failure = e; }
+  }
+  if (plain) return plain;
+  if (failure) throw failure;
+  return null;
 }
 
-async function changeTrack(item) {
-  track = item.id; beatAnchor=0; taps=[];
-  loadQueue().catch(() => {});
+async function changeTrack(item, attempt = 0) {
+  track = item.id; beatAnchor = 0; taps = [];
+  if (!attempt) loadQueue().catch(() => {});
   $('now').textContent = item.name + ' by ' + item.artists.map(a => a.name).join(', ');
   say('Finding lyrics…');
   try {
     const d = await findLyrics(item);
     if (track !== item.id) return;
-    if (d?.syncedLyrics) {
-      const parsed = d.syncedLyrics.split('\n').map(l => l.match(/^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)/)).filter(Boolean);
-      lines = parsed.map(m => ({ ms: (+m[1] * 60 + +m[2]) * 1000, text: m[3] }));
-      words = toWords(lines); $('msg').textContent = '';
-    } else if (d?.plainLyrics) say('This song has no timed lyrics.');
-    else say(d?.instrumental ? 'Instrumental track.' : 'No lyrics found for this song.');
-  } catch { if (track === item.id) { say('Could not load lyrics. Retrying…'); track = null; } }
+    const stampRe = /\[(\d+):(\d+(?:\.\d+)?)\]/g;
+    let found = (d?.syncedLyrics || '').split('\n').flatMap(row => {
+      const text = row.replace(stampRe, '').trim();
+      return [...row.matchAll(stampRe)].map(m => ({ ms: (+m[1] * 60 + +m[2]) * 1000, text }));
+    }).sort((a, b) => a.ms - b.ms);
+    let note = '';
+    if (!found.length && d?.plainLyrics) {
+      const rows = d.plainLyrics.split('\n').filter(t => t.trim());
+      const gap = item.duration_ms * .85 / rows.length;
+      found = rows.map((text, i) => ({ ms: item.duration_ms * .08 + i * gap, text }));
+      note = 'No timed lyrics for this song, so timing is approximate.';
+    }
+    if (!found.length) return say(d?.instrumental ? 'Instrumental track.' : 'No lyrics found for this song.');
+    lines = found; words = toWords(lines); $('msg').textContent = note;
+  } catch (e) {
+    if (track !== item.id) return;
+    const retry = attempt < 3;
+    say('Lyrics service ' + e.message + (retry ? '. Retrying…' : '. Try again later.'));
+    if (retry) setTimeout(() => { if (track === item.id) changeTrack(item, attempt + 1); }, 5000 * (attempt + 1));
+  }
 }
 
 let state = {}, duration = 1;
@@ -863,75 +906,31 @@ function tick() {
 })();
 </script>
 <script>
-// LyricSync add-on: 4 styles, smooth style crossfade, shortcuts, screen wake lock.
+// Studio 4: four extra styles, style crossfade, shortcuts, screen wake lock.
 (() => {
-  const mine = { karaoke: 'Karaoke Sweep', synth: 'Synthwave Horizon', liquid: 'Liquid Color', warp: 'Star Warp', particles: 'Particle Morph', halo: 'Halo Spectrum' };
-  const select = $('style');
+  const mine = { karaoke: 'Karaoke Sweep', synth: 'Synthwave Horizon', liquid: 'Liquid Color', warp: 'Star Warp' };
+  const select = $('style'), TAU = Math.PI * 2;
   for (const [v, name] of Object.entries(mine)) select.add(new Option(name, v));
   if (mine[load('style')]) setStyle(load('style'));
 
-  const TAU = Math.PI * 2;
-  function text(str, x, y, size, max, weight = 800) {
-    c.font = `${weight} ${size}px Inter,system-ui`;
+  function text(str, x, y, size, max) {
+    c.font = `800 ${size}px Inter,system-ui`;
     size *= Math.min(1, max / Math.max(1, c.measureText(str).width));
-    c.font = `${weight} ${size}px Inter,system-ui`;
+    c.font = `800 ${size}px Inter,system-ui`;
     c.fillText(str, x, y);
   }
   function hero(now, cur, W, y, H) {
     if (cur < 0) return;
-    const t = reduced.matches ? 1 : ease((now - words[cur].ms) / 300);
+    const t = reduced.matches ? 1 : silky((now - words[cur].ms) / 300);
     c.globalAlpha = t; c.fillStyle = lyricInk(); c.shadowColor = beatColor; c.shadowBlur = 16 + beatPulse * 20;
     text(words[cur].text, W / 2, y + (1 - t) * 30, Math.min(W * .14, H * .16) * lyricScale(), W * .9);
     c.globalAlpha = 1; c.shadowBlur = 0;
   }
-
-  // Particle Morph: sample each word's pixels, then spring the dots into its shape.
-  const stencil = document.createElement('canvas'), sc = stencil.getContext('2d', { willReadFrequently: true });
-  const dots = Array.from({ length: 1400 }, () => ({ x: Math.random() * innerWidth, y: Math.random() * innerHeight, vx: 0, vy: 0 }));
-  let targets = [], key = '', last = 0;
-  function aim(word, W, H) {
-    stencil.width = 600; stencil.height = 160; sc.textAlign = 'center'; sc.textBaseline = 'middle';
-    sc.font = '900 120px Inter,system-ui';
-    sc.font = `900 ${120 * Math.min(1, 570 / Math.max(1, sc.measureText(word).width))}px Inter,system-ui`;
-    sc.fillText(word, 300, 80);
-    const px = sc.getImageData(0, 0, 600, 160).data, k = Math.min(W * .9, 1100) / 600;
-    targets = [];
-    for (let y = 0; y < 160; y += 4) for (let x = 0; x < 600; x += 4)
-      if (px[(y * 600 + x) * 4 + 3] > 128) targets.push([W / 2 + (x - 300) * k, H * layout.lyricY / 100 + (y - 80) * k]);
-  }
-
   const scenes = {
-    particles(now, cur, W, H) {
-      const word = words[cur]?.text || '♪', id = word + W + 'x' + H + layout.lyricY;
-      if (id !== key) { key = id; aim(word, W, H); }
-      const t = performance.now(), step = Math.min(2.5, (t - last) / 16.7); last = t;
-      const damp = Math.pow(.76, step);
-      for (let i = 0; i < dots.length; i++) {
-        const p = dots[i], to = targets[i % Math.max(1, targets.length)] || [W / 2, H / 2];
-        if (reduced.matches) { p.x = to[0]; p.y = to[1]; }
-        else {
-          p.vx = (p.vx + (to[0] - p.x) * .045 * step) * damp; p.vy = (p.vy + (to[1] - p.y) * .045 * step) * damp;
-          p.x += p.vx * step; p.y += p.vy * step;
-        }
-        c.fillStyle = i % 4 ? lyricInk() : colors[1];
-        c.fillRect(p.x, p.y, 2.6 + beatPulse, 2.6 + beatPulse);
-      }
-    },
-    halo(now, cur, W, H) {
-      const t = reduced.matches ? 0 : now / 500, x = W / 2, y = H * layout.lyricY / 100, R = Math.min(W, H) * .27;
-      c.lineWidth = 3; c.lineCap = 'round';
-      for (let i = 0; i < 96; i++) {
-        const a = i / 96 * TAU, wave = Math.abs(Math.sin(i * .37 + t) * Math.cos(i * .11 - t * .6));
-        const len = R * (.05 + wave * (playing ? .28 + beatPulse * .2 : .05));
-        c.strokeStyle = i % 2 ? beatColor : colors[0];
-        c.beginPath(); c.moveTo(x + Math.cos(a) * R, y + Math.sin(a) * R);
-        c.lineTo(x + Math.cos(a) * (R + len), y + Math.sin(a) * (R + len)); c.stroke();
-      }
-      hero(now, cur, W, y, Math.min(H, R * 4));
-    },
     karaoke(now, cur, W, H) {
       const li = lyricIndex(now, lines), size = Math.min(W * .06, H * .08) * lyricScale();
-      const y = H * layout.lyricY / 100, move = reduced.matches ? 1 : ease((now - (lines[li]?.ms ?? 0)) / 500);
+      const y = H * layout.lyricY / 100;
+      const move = reduced.matches ? 1 : silky((now - (lines[li]?.ms ?? 0)) / 500);
       for (let d = -2; d <= 2; d++) {
         const line = lines[li + d];
         if (!line) continue;
@@ -940,10 +939,11 @@ function tick() {
         text(line.text, W / 2, yy, d ? size * .7 : size, W * .9);
         if (d) continue;
         const end = lines[li + 1]?.ms ?? line.ms + 4000;
-        const done = Math.max(0, Math.min(1, (now - line.ms) / Math.max(300, Math.min(end - line.ms, line.text.split(' ').length * 600))));
-        const width = c.measureText(line.text).width;
+        const span = Math.max(300, Math.min(end - line.ms, line.text.split(' ').length * 600));
+        const done = Math.max(0, Math.min(1, (now - line.ms) / span));
+        const width = c.measureText(line.text).width;   // font is still the one text() set
         c.save(); c.beginPath(); c.rect(W / 2 - width / 2, yy - size, width * done, size * 2); c.clip();
-        c.globalAlpha = 1; c.fillStyle = beatColor; c.shadowColor = beatColor; c.shadowBlur = 18;
+        c.globalAlpha = 1; c.fillStyle = c.shadowColor = beatColor; c.shadowBlur = 18;
         c.fillText(line.text, W / 2, yy); c.restore();
       }
     },
@@ -951,26 +951,27 @@ function tick() {
       const horizon = H * .62, t = reduced.matches ? 0 : now / 900;
       const sun = c.createLinearGradient(0, H * .25, 0, horizon);
       sun.addColorStop(0, colors[1]); sun.addColorStop(1, colors[0]);
-      c.fillStyle = sun; c.globalAlpha = .75; c.beginPath();
-      c.arc(W / 2, horizon, Math.min(W, H) * (.24 + beatPulse * .015), Math.PI, TAU); c.fill(); c.globalAlpha = 1;
-      c.strokeStyle = beatColor; c.lineWidth = 1; c.beginPath();
+      c.fillStyle = sun; c.globalAlpha = .7;
+      c.beginPath(); c.arc(W / 2, horizon, Math.min(W, H) * (.24 + beatPulse * .015), Math.PI, TAU); c.fill();
+      c.globalAlpha = 1; c.strokeStyle = beatColor; c.lineWidth = 1; c.beginPath();
       for (let i = 0; i < 14; i++) {
-        const z = ((i + t) % 14) / 14, y = horizon + z * z * (H - horizon);
+        const z = (((i + t) % 14) + 14) % 14 / 14, y = horizon + z * z * (H - horizon);
         c.moveTo(0, y); c.lineTo(W, y);
       }
       for (let i = -12; i <= 12; i++) { c.moveTo(W / 2 + i * W * .012, horizon); c.lineTo(W / 2 + i * W * .16, H); }
       c.stroke();
-      hero(now, cur, W, H * .42, H);
+      hero(now, cur, W, H * .38, H);
     },
     liquid(now, cur, W, H) {
       const t = reduced.matches ? 0 : now / 2600;
       c.globalCompositeOperation = 'lighter';
       for (let i = 0; i < 6; i++) {
-        const x = W * (.5 + .36 * Math.sin(t * (.5 + i * .13) + i * 2)), y = H * (.5 + .34 * Math.cos(t * (.4 + i * .11) + i));
+        const x = W * (.5 + .36 * Math.sin(t * (.5 + i * .13) + i * 2));
+        const y = H * (.5 + .34 * Math.cos(t * (.4 + i * .11) + i));
         const r = Math.max(W, H) * (.2 + rand(i) * .14 + beatPulse * .03);
         const g = c.createRadialGradient(x, y, 0, x, y, r);
         g.addColorStop(0, colors[i % 2]); g.addColorStop(1, 'transparent');
-        c.globalAlpha = .38; c.fillStyle = g; c.fillRect(0, 0, W, H);
+        c.globalAlpha = .35; c.fillStyle = g; c.fillRect(0, 0, W, H);
       }
       c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
       hero(now, cur, W, H * layout.lyricY / 100, H);
@@ -978,7 +979,8 @@ function tick() {
     warp(now, cur, W, H) {
       const t = reduced.matches ? 0 : now / 5000, R = Math.hypot(W, H) / 2;
       for (let i = 0; i < 180; i++) {
-        const z = (rand(i) + t * (.5 + rand(i + 3))) % 1, a = rand(i + 9) * TAU, r = z * z * R, tail = r * (1.06 + beatPulse * .12);
+        const z = (((rand(i) + t * (.5 + rand(i + 3))) % 1) + 1) % 1, a = rand(i + 9) * TAU;
+        const r = z * z * R, tail = r * (1.06 + beatPulse * .12);
         c.strokeStyle = i % 3 ? '#fff' : beatColor; c.globalAlpha = z; c.lineWidth = .5 + z * 2;
         c.beginPath(); c.moveTo(W / 2 + Math.cos(a) * r, H / 2 + Math.sin(a) * r);
         c.lineTo(W / 2 + Math.cos(a) * tail, H / 2 + Math.sin(a) * tail); c.stroke();
@@ -989,9 +991,9 @@ function tick() {
   };
 
   const original = draw, ghost = document.createElement('canvas');
-  let shown = select.value, fadeFrom = 0;
+  let shown = select.value, fadeFrom = -1e9;
   draw = now => {
-    if (select.value !== shown) {          // keep the last frame to fade from
+    if (select.value !== shown) {   // keep the last frame and fade out of it
       ghost.width = sky.width; ghost.height = sky.height;
       if (sky.width) ghost.getContext('2d').drawImage(sky, 0, 0);
       shown = select.value; fadeFrom = performance.now();
@@ -1018,12 +1020,6 @@ function tick() {
     }
   };
 
-  // Lyric timing is remembered for each song.
-  const loadTrack = changeTrack;
-  changeTrack = item => { offset = Number(load('offset:' + item.id)) || 0; return loadTrack(item); };
-  for (const id of ['early', 'late']) $(id).addEventListener('click', () => { if (track) save('offset:' + track, offset); });
-
-  // Keys: space play/pause, arrows seek 5s, N/P track, V style, F fullscreen
   document.addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input,select,button')) return;
     const k = e.key.toLowerCase();
@@ -1034,7 +1030,7 @@ function tick() {
     else if (k === 'f') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
     else if (k === 'arrowleft' || k === 'arrowright') {
       $('seek').value = Number($('seek').value) + (k === 'arrowright' ? 5000 : -5000) / duration * 1000;
-      $('seek').onchange();
+      $('seek').onchange?.();
     }
   });
   const awake = () => { if (document.visibilityState === 'visible') navigator.wakeLock?.request('screen').catch(() => {}); };

@@ -445,29 +445,28 @@ function drawWordFlow(now,cur){
  c.restore();
 }
 
-// Persistent, frame-rate independent kinetic typography.
-let kineticStates=new Map(), kineticLast=0, kineticTime=-Infinity, kineticWords=null;
 function drawBig(now, cur) {
- const wide=innerWidth>700, mid=innerWidth*(wide?.63:.5), room=innerWidth*(wide?.66:.9), big=Math.min(innerWidth*.1,innerHeight*.15);
- const tick=performance.now(), dt=Math.min(64,Math.max(1,tick-kineticLast)); kineticLast=tick;
- if(kineticWords!==words || Math.abs(now-kineticTime)>1200 || now<kineticTime-150){kineticStates.clear();kineticWords=words;} kineticTime=now;
- const quiet=reduced.matches, blend=quiet?1:1-Math.exp(-dt/105);
- const sizes=[1,.46,.30,.20,.14], alphas=[1,.7,.38,.16,0], rise=[0,.85,1.35,1.7,2];
- c.save(); c.textAlign='center';c.textBaseline='alphabetic';c.fillStyle=beatColor;c.shadowColor=beatColor;
- for(let i=Math.max(0,cur-4);i<=cur;i++){
-  const k=cur-i, side=(rand(i)-.5)*big*1.6;
-  if(!kineticStates.has(i))kineticStates.set(i,{x:mid,y:innerHeight*.62+big*.28,size:big*.62,alpha:0,glow:0});
-  const st=kineticStates.get(i), target={x:mid+(k?side:0),y:innerHeight*.62-rise[k]*big,size:big*sizes[k],alpha:alphas[k],glow:k?0:1};
-  for(const key of Object.keys(target))st[key]+=(target[key]-st[key])*blend;
- }
- for(const [i,st] of kineticStates){
-  if(i<cur-4||i>cur){st.alpha*=1-blend;st.y-=dt*.035;if(st.alpha<.008){kineticStates.delete(i);continue;}}
-  if(!words[i])continue;
-  let size=Math.max(1,st.size);c.font=`800 ${size}px system-ui`;const width=c.measureText(words[i].text).width;
-  if(width>room){size*=room/width;c.font=`800 ${size}px system-ui`;}
-  c.globalAlpha=Math.max(0,Math.min(1,st.alpha));c.shadowBlur=quiet?0:18*st.glow;c.fillText(words[i].text,st.x,st.y);
- }
- c.restore();
+  const wide = innerWidth > 700, mid = innerWidth * (wide ? .63 : .5);
+  const room = innerWidth * (wide ? .66 : .9), big = Math.min(innerWidth * .1, innerHeight * .15);
+  c.textAlign = 'center'; c.fillStyle = beatColor; c.shadowColor = beatColor;
+  const t = ease((now - words[cur]?.ms) / 380);
+  const sizes = [1, .46, .3, .2, .14], alphas = [1, .7, .38, .16, 0], rise = [0, .85, 1.35, 1.7, 2];
+  const mix = (list, back) => back ? list[back - 1] + (list[back] - list[back - 1]) * t : list[0];
+  for (let back = 4; back >= 0; back--) {
+    const i = cur - back;
+    if (i < 0) continue;
+    let size = big * (back ? mix(sizes, back) : .6 + .4 * t);
+    c.font = `800 ${size}px system-ui`;
+    const w = c.measureText(words[i].text).width;
+    if (w > room) { size *= room / w; c.font = `800 ${size}px system-ui`; }
+    c.globalAlpha = back ? mix(alphas, back) : t;
+    c.shadowBlur = back ? 0 : 18;
+    const side = (rand(i) - .5) * big * 1.6;
+    const x = mid + (back > 1 ? side : back ? side * t : 0);
+    const y = back ? mix(rise, back) : -.25 * (1 - t);
+    c.fillText(words[i].text, x, innerHeight * .62 - y * big);
+  }
+  c.globalAlpha = 1; c.shadowBlur = 0;
 }
 
 let colors = ['#ff3355', '#ffb52e'];

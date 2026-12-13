@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Synced lyrics</title>
+<title>LyricSync — Studio</title>
 <style>
 body{margin:0;height:100vh;overflow:hidden;color:#f3dcc0;font-family:system-ui,sans-serif;background:#0d0b0c;box-shadow:none}
 .glow{position:fixed;border-radius:50%;filter:blur(70px);animation:drift 14s ease-in-out infinite alternate}
@@ -109,8 +109,24 @@ body.orbit #clock{top:8vh;text-shadow:0 0 24px #ffffff38}
 body.orbit #clock #time{color:#fff;font-weight:200;letter-spacing:-.065em}
 body.orbit #date{color:#fff;opacity:.85;font-size:1.8vh}
 body.orbit::after{box-shadow:inset 0 0 8px var(--beat-color,#f25),inset 0 0 38px #0008}
+
+/* Studio finish */
+body{font-family:Inter,system-ui,sans-serif;background:#090a10;color:#f8f6ff}
+#bg{filter:blur(32px) brightness(.38) saturate(1.25)!important}
+body:before{content:"";position:fixed;inset:0;background:radial-gradient(ellipse at 50% 42%,transparent 5%,#08091055 65%,#080910d9 100%);pointer-events:none;z-index:0}
+header{padding:18px 24px;gap:8px;background:linear-gradient(#090a10d9,transparent);z-index:5}
+header:before{content:"LYRIC / SYNC";font-size:11px;font-weight:800;letter-spacing:.22em;color:#fff;margin-right:12px}
+#now{font-size:12px;font-weight:500;max-width:30vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header button,header select,header input{border:1px solid #ffffff24;background:#15151dcc;border-radius:10px;padding:9px 12px;color:#fff;font-size:12px}
+header button:hover{background:#ffffff24}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--beat-color);outline-offset:3px}
+#login{background:#e8f5e9;color:#142219;font-weight:700}
+body.idle header{pointer-events:none}body.idle header:focus-within{pointer-events:auto}
+#clock,body.orbit #clock{top:12vh}#date,body.orbit #date{font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:#ffffffb0}#time,body.orbit #clock #time{font-family:Inter,system-ui,sans-serif;font-style:normal;font-weight:200;font-size:clamp(48px,9vh,104px);letter-spacing:-.07em;color:#fff}
+#panel{padding:18px;border-radius:22px;background:linear-gradient(145deg,#252630b8,#101119e8);backdrop-filter:blur(24px);border:1px solid #ffffff24;box-shadow:0 12px 45px #0007,0 0 22px var(--beat-glow)}
+body.orbit #player{width:clamp(205px,20vw,290px);right:24px;bottom:8vh}#title{font-size:16px;font-weight:650;letter-spacing:-.025em}#artist{font-size:12px;opacity:.8;margin-top:4px}#seek{height:4px;margin:18px 0 8px}#seek::-webkit-slider-thumb{width:12px;height:12px}#at,#len{font-variant-numeric:tabular-nums;font-size:11px}.row:last-child{margin-top:12px}.row button{width:36px;height:36px;border-radius:50%;font-size:17px}.row #play{width:44px;height:44px;background:var(--beat-color);color:#101119;box-shadow:0 0 18px var(--beat-glow)}#queue button{border-radius:12px}#queue img{border:1px solid #ffffff25}#queue span{color:#f7f7fa;text-shadow:0 2px 8px #000}#msg{font-size:13px;letter-spacing:.03em}body.orbit::after{box-shadow:inset 0 0 2px var(--beat-color),inset 0 0 70px #0008}
+@media(max-width:700px){header{padding:10px;gap:5px}header:before{font-size:9px}#now{max-width:45vw}header button,header select,header input{padding:6px;font-size:11px}body.orbit #player{left:12px;right:12px;bottom:10px;width:auto}body.orbit #panel{padding:9px 14px}#clock,body.orbit #clock{top:18vh}#time,body.orbit #clock #time{font-size:48px}body.orbit #deck{bottom:155px;height:120px}#queueStatus{bottom:280px}.row:last-child{margin-top:4px}}
 </style>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=Inter:wght@200;400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
 <body class="paused">
 <header>
@@ -253,24 +269,23 @@ setStyle(['stars','big','sphere','wave','orbit'].includes(load('style')) ? load(
 const ease = x => 1 - (1 - Math.max(0, Math.min(1, x || 0))) ** 3;
 function lyricRoom(){const mobile=innerWidth<=700;return {x:innerWidth*(mobile?.5:.48),y:innerHeight*(mobile?.42:.55),r:Math.min(innerWidth*(mobile?.38:.24),innerHeight*(mobile?.15:.24))};}
 function drawSphere(now,cur){
- const {x,y,r}=lyricRoom(), motion=reduced.matches?0:now*.00035;
- c.save(); c.translate(x,y);
- const glow=c.createRadialGradient(-r*.3,-r*.35,r*.05,0,0,r);
- glow.addColorStop(0,'#ffffff18');glow.addColorStop(.8,'#08081099');glow.addColorStop(1,'#000000dd');
- c.fillStyle=glow;c.strokeStyle=beatColor;c.shadowColor=beatColor;c.shadowBlur=12+beatPulse*14;c.lineWidth=1;
- c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.fill();c.stroke();c.clip();c.shadowBlur=0;
- const li=lyricIndex(now,lines);const entries=[];
- for(let row=-2;row<=2;row++){const line=lines[li+row];if(!line)continue;const parts=line.text.split(/\s+/).filter(Boolean);const lat=row*.32;const rr=r*Math.cos(lat);for(let j=0;j<parts.length;j++){const a=(j-(parts.length-1)/2)*Math.min(.42,2.4/parts.length)+Math.sin(motion+row*.6)*.35;const z=Math.cos(a);entries.push({text:parts[j],x:rr*Math.sin(a),y:r*Math.sin(lat),z,on:row===0,n:parts.length});}}
- entries.sort((a,b)=>a.z-b.z);c.textAlign='center';c.textBaseline='middle';
- for(const e of entries){if(e.z<=0)continue;const size=Math.max(8,Math.min(r*.19,r*2.2/Math.max(5,e.n*2.6)))*(e.on?1.2:1)*(.6+.4*e.z);c.font=`${e.on?700:400} ${size}px system-ui`;c.globalAlpha=e.on?1:.32+.22*e.z;c.fillStyle=e.on?beatColor:'#ffffff';c.shadowColor=beatColor;c.shadowBlur=e.on?8:0;c.fillText(e.text,e.x,e.y);}
+ const {x,y,r}=lyricRoom(), phase=reduced.matches?0:now*.00045, R=r*(1+beatPulse*.035);
+ c.save();c.translate(x,y);const halo=c.createRadialGradient(0,0,R*.35,0,0,R*1.35);halo.addColorStop(0,'#ffffff08');halo.addColorStop(.7,'#ffffff09');halo.addColorStop(1,'#ffffff00');c.fillStyle=halo;c.fillRect(-R*1.4,-R*1.4,R*2.8,R*2.8);
+ c.strokeStyle=beatColor;c.lineWidth=.8;c.shadowColor=beatColor;c.shadowBlur=10;
+ for(let k=0;k<7;k++){c.globalAlpha=.12+k*.025;c.beginPath();c.ellipse(0,0,R*Math.max(.08,Math.abs(Math.cos(phase+k*Math.PI/7))),R, -.18,0,Math.PI*2);c.stroke();}
+ for(let k=-2;k<=2;k++){c.globalAlpha=.16;c.beginPath();c.ellipse(0,k*R*.29,R*Math.sqrt(1-(k*.29)**2),R*.13,0,0,Math.PI*2);c.stroke();}
+ c.globalAlpha=.55;c.beginPath();c.arc(0,0,R,0,Math.PI*2);c.stroke();c.shadowBlur=0;
+ const li=lyricIndex(now,lines);c.textAlign='center';c.textBaseline='middle';
+ for(let row=-2;row<=2;row++){if(!row)continue;const l=lines[li+row];if(!l)continue;const yy=row*R*.32;let size=R*(Math.abs(row)===1?.105:.075);c.font=`500 ${size}px Inter,system-ui`;const max=R*1.65*Math.sqrt(1-(yy/R)**2);if(c.measureText(l.text).width>max)size*=max/c.measureText(l.text).width;c.font=`500 ${size}px Inter,system-ui`;c.globalAlpha=Math.abs(row)===1?.55:.24;c.fillStyle='#fff';c.fillText(l.text,Math.sin(phase+row)*R*.07,yy);}
+ if(cur>=0){const text=words[cur].text,t=reduced.matches?1:ease((now-words[cur].ms)/220);let size=R*.31*(.85+.15*t+beatPulse*.05);c.font=`800 ${size}px Inter,system-ui`;if(c.measureText(text).width>R*1.7)size*=R*1.7/c.measureText(text).width;c.font=`800 ${size}px Inter,system-ui`;c.globalAlpha=1;c.fillStyle=beatColor;c.shadowColor=beatColor;c.shadowBlur=14;c.fillText(text,0,(1-t)*10);}
  c.restore();
 }
 function drawWave(now,cur){
- const {x,y,r}=lyricRoom(), width=Math.min(innerWidth*.88,r*3.5), phase=reduced.matches?0:now*.0014;
- const wave=u=>y+Math.sin(u*6+phase)*r*.15+Math.sin(u*13-phase*.6)*r*.045;
- c.save();c.strokeStyle=beatColor;c.shadowColor=beatColor;c.shadowBlur=12+beatPulse*12;
- for(let k=0;k<3;k++){c.globalAlpha=[.9,.35,.16][k];c.lineWidth=2-k*.45;c.beginPath();for(let j=0;j<=160;j++){const u=j/160;const xx=x-width/2+u*width, yy=wave(u)+k*5;j?c.lineTo(xx,yy):c.moveTo(xx,yy);}c.stroke();}
- if(cur>=0){const fraction=reduced.matches?1:ease((now-words[cur].ms)/300);c.textAlign='center';c.textBaseline='bottom';for(let i=Math.max(0,cur-3);i<=Math.min(words.length-1,cur+3);i++){const d=i-cur,u=.5+(d+(1-fraction)*.35)*.135;const active=d===0;let size=Math.min(r*.31,width*.12)*(active?1+beatPulse*.12:.45);c.font=`${active?800:500} ${size}px system-ui`;const w=c.measureText(words[i].text).width;if(w>width*(active?.32:.13)){size*=width*(active?.32:.13)/w;c.font=`${active?800:500} ${size}px system-ui`;}c.globalAlpha=active?1:Math.max(.12,.62-Math.abs(d)*.15);c.fillStyle=active?beatColor:'#fff';c.shadowBlur=active?15:0;c.fillText(words[i].text,x-width/2+u*width,wave(u)-8);}}
+ const {x,y,r}=lyricRoom(), width=Math.min(innerWidth*.78,r*3.7), phase=reduced.matches?0:now*.0012;
+ const wave=u=>y+Math.sin(u*7+phase)*r*.17+Math.sin(u*15-phase*.7)*r*.045;
+ c.save();const grad=c.createLinearGradient(x-width/2,0,x+width/2,0);grad.addColorStop(0,'#ffffff00');grad.addColorStop(.5,beatColor);grad.addColorStop(1,'#ffffff00');c.strokeStyle=grad;c.shadowColor=beatColor;
+ for(let k=0;k<5;k++){c.globalAlpha=(1-k*.17)*.8;c.shadowBlur=k?0:12;c.lineWidth=k?1:2;c.beginPath();for(let j=0;j<=180;j++){const u=j/180,xx=x-width/2+u*width,yy=wave(u)+Math.sin(u*Math.PI)*k*5;j?c.lineTo(xx,yy):c.moveTo(xx,yy);}c.stroke();}
+ if(cur>=0){const t=reduced.matches?1:ease((now-words[cur].ms)/260);c.textAlign='center';c.textBaseline='bottom';for(let i=Math.max(0,cur-2);i<=Math.min(words.length-1,cur+2);i++){const d=i-cur,active=d===0,u=.5+d*.205-(1-t)*.035;let size=Math.min(r*.36,width*.12)*(active?(.85+.15*t+beatPulse*.08):.42);c.font=`${active?800:500} ${size}px Inter,system-ui`;const max=width*(active?.36:.17);if(c.measureText(words[i].text).width>max)size*=max/c.measureText(words[i].text).width;c.font=`${active?800:500} ${size}px Inter,system-ui`;c.globalAlpha=active?1:.48-Math.abs(d)*.12;c.fillStyle=active?beatColor:'#fff';c.shadowBlur=active?14:0;c.fillText(words[i].text,x-width/2+u*width,wave(u)-12);}}
  c.restore();
 }
 

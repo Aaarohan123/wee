@@ -33,16 +33,23 @@ button{cursor:pointer}
 .row button{border:0;background:none;font-size:20px;padding:4px}
 .row button[aria-pressed=true]{color:#ffd166}
 @media(max-width:700px){#player{left:4vw;right:4vw;width:auto;top:auto;bottom:12px;translate:none}#art{display:none}#msg{bottom:auto;top:40vh}}
+#bg{display:none;position:fixed;inset:-6vmax;width:calc(100% + 12vmax);height:calc(100% + 12vmax);object-fit:cover;filter:blur(18px) brightness(.55) saturate(1.3)}
+body.big #bg[src]{display:block}
+body.big .glow{display:none}
+body.big{color:#fff}
+body.big::after{content:"";position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 18px 3px #fffc}
+select{font:inherit;padding:6px;border-radius:8px;background:#0d0b0c;color:inherit;border:1px solid #f3dcc055}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
 </head>
 <body>
 <header>
   <strong id="now">Synced lyrics</strong>
+  <select id="style" aria-label="Lyrics style"><option value="stars">Stars</option><option value="big">Big words</option></select>
   <span id="setup"><input id="cid" placeholder="Spotify Client ID" aria-label="Spotify Client ID"><button id="login">Connect Spotify</button></span>
   <span id="tools" hidden><button id="early">Lyrics sooner</button> <button id="late">Lyrics later</button> <button id="out">Log out</button></span>
 </header>
-<div class="glow" id="g1"></div><div class="glow" id="g2"></div>
+<img id="bg" alt=""><div class="glow" id="g1"></div><div class="glow" id="g2"></div>
 <canvas id="sky"></canvas>
 <aside id="player" hidden>
   <img id="art" alt="Album cover">
@@ -122,6 +129,7 @@ function draw(now) {
   c.clearRect(0, 0, innerWidth, innerHeight);
   let cur = -1;
   while (cur + 1 < words.length && words[cur + 1].ms <= now) cur++;
+  if (document.body.classList.contains('big')) return drawBig(now, cur);
   const first = Math.max(0, cur - 15);
   c.textAlign = 'center'; c.lineWidth = 1;
   for (let i = first; i <= cur; i++) {
@@ -163,6 +171,30 @@ onpointermove = onpointerdown = () => {
 };
 ondblclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
 
+const setStyle = v => { $('style').value = v; save('style', v); document.body.classList.toggle('big', v === 'big'); };
+$('style').onchange = e => setStyle(e.target.value);
+setStyle(load('style') === 'big' ? 'big' : 'stars');
+
+function drawBig(now, cur) {
+  const wide = innerWidth > 700, mid = innerWidth * (wide ? .63 : .5);
+  const room = innerWidth * (wide ? .66 : .9), big = Math.min(innerWidth * .1, innerHeight * .15);
+  c.textAlign = 'center'; c.fillStyle = '#fff'; c.shadowColor = '#fff8';
+  for (let back = 3; back >= 0; back--) {
+    const i = cur - back;
+    if (i < 0) continue;
+    const grow = Math.min(1, (now - words[cur].ms) / 160);
+    let size = back ? big * [0, .46, .3, .2][back] : big * (.7 + .3 * grow);
+    c.font = `800 ${size}px system-ui`;
+    const w = c.measureText(words[i].text).width;
+    if (w > room) { size *= room / w; c.font = `800 ${size}px system-ui`; }
+    c.globalAlpha = [1, .75, .4, .18][back];
+    c.shadowBlur = back ? 0 : 16;
+    const shift = back ? (rand(i) - .5) * big * 1.6 : 0;
+    c.fillText(words[i].text, mid + shift, innerHeight * .62 - [0, .85, 1.35, 1.7][back] * big);
+  }
+  c.globalAlpha = 1; c.shadowBlur = 0;
+}
+
 async function findLyrics(item) {
   const q = { track_name: item.name, artist_name: item.artists[0].name };
   const exact = await fetch('https://lrclib.net/api/get?' + new URLSearchParams({ ...q,
@@ -196,7 +228,7 @@ function showPlayer(d) {
   state = d; duration = d.item.duration_ms;
   $('player').hidden = false;
   const src = d.item.album.images[0]?.url;
-  if (src && $('art').src !== src) $('art').src = src;
+  if (src && $('art').src !== src) $('art').src = $('bg').src = src;
   $('title').textContent = d.item.name;
   $('artist').textContent = d.item.artists.map(a => a.name).join(', ');
   $('len').textContent = time(duration);

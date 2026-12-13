@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>LyricSync — Studio</title>
+<title>LyricSync — Studio 2</title>
 <style>
 body{margin:0;height:100vh;overflow:hidden;color:#f3dcc0;font-family:system-ui,sans-serif;background:#0d0b0c;box-shadow:none}
 .glow{position:fixed;border-radius:50%;filter:blur(70px);animation:drift 14s ease-in-out infinite alternate}
@@ -134,23 +134,28 @@ body.flow { transform: translate3d(var(--shake-x,0px),var(--shake-y,0px),0) rota
 html { background:#0d0b0c; overflow:hidden; }
 @media(prefers-reduced-motion:reduce){body.flow{transform:none!important}}
 body.fullkin #deck,body.fullkin #clock{display:none} body.fullkin #sky{z-index:2}
+
+/* Studio 2: consistent interface, separate from visual scene */
+header{display:flex;align-items:center;flex-wrap:nowrap;gap:10px;padding:14px 22px;background:linear-gradient(#08090de8,transparent);z-index:20;color:#fff}header:before{display:none}.brand{display:grid;gap:3px;flex:none}.brand b{font-size:19px;letter-spacing:-.07em}.brand b span{color:#b9f5d3}.brand small,.sectionLabel{font-size:9px;letter-spacing:.18em;color:#a5a9b7;font-weight:700}#now{margin-left:16px;margin-right:auto;color:#d7d9e2;max-width:40vw}header button{min-height:36px}#present{background:#e6f7ed;color:#12251a;font-weight:700}#settings{position:absolute;right:22px;top:65px;width:min(340px,calc(100vw - 44px));box-sizing:border-box;padding:20px;border:1px solid #ffffff26;border-radius:20px;background:#14151df5;box-shadow:0 20px 70px #0009;backdrop-filter:blur(24px);display:grid;gap:12px;max-height:calc(100dvh - 85px);overflow:auto}#settings select{max-width:none;width:100%;font-size:14px}#settings .sectionLabel:not(:first-child){margin-top:10px;border-top:1px solid #ffffff16;padding-top:15px}#mixControls,#setup,#tools{display:grid;gap:9px;color:#e6e7ed}#mixControls label{display:flex;justify-content:space-between}#intensity{width:100%;margin:0;padding:0}#setup input{min-width:0;width:100%;box-sizing:border-box}#tools label{display:flex;align-items:center;justify-content:space-between}.hint{font-size:11px;color:#a5a9b7;line-height:1.5;margin:0}body.idle header{opacity:1;pointer-events:auto}body.idle{cursor:auto}body:has(#settings:not([hidden])) header{opacity:1;pointer-events:auto}
+body #player,body.orbit #player,body.flow #player,body.fullkin #player{position:fixed;left:50%;right:auto;top:auto;bottom:18px;translate:-50% 0;width:min(660px,calc(100vw - 36px));z-index:10}body #art{display:none!important}#panel{display:grid;grid-template-columns:minmax(100px,1fr) minmax(100px,1.2fr);gap:4px 18px;align-items:center;margin:0;padding:12px 18px;border-radius:20px;background:#14151de8;border:1px solid #ffffff24;box-shadow:0 8px 32px #0007} .trackInfo{display:flex;align-items:center;gap:10px;grid-row:1 / 3;min-width:0}.trackInfo>div{min-width:0}#miniArt{width:46px;height:46px;object-fit:cover;border-radius:9px;background:#343742}#miniArt:not([src]){display:none}#seek{margin:4px 0 0;width:100%}#panel>.row:last-child{grid-column:1 / -1;justify-content:center;gap:22px}#panel button{color:#f5f5fa}#title{color:#fff}#artist,#at,#len{color:#b9bdc9}#msg{bottom:150px;top:auto;z-index:3;color:#eee;pointer-events:none}body.flow{transform:none}body.flow #sky,body.flow #bg,body.flow #clock{transform:translate3d(var(--shake-x,0px),var(--shake-y,0px),0) rotate(var(--shake-r,0deg)) scale(var(--shake-z,1));transform-origin:center}body.present header,body.present #player,body.present #deck,body.present #msg{display:none!important}#exitPresent{position:fixed;top:12px;right:12px;z-index:30;background:#14151dcc;color:white;opacity:.25;transition:opacity .2s}#exitPresent:hover,#exitPresent:focus-visible{opacity:1}body.present #clock{opacity:.7}body.present.idle #exitPresent{opacity:0}body.present.idle{cursor:none}body.present.idle #exitPresent:focus-visible{opacity:1}body.orbit #deck{z-index:4}body.orbit #queueNav{bottom:145px}body.orbit #queueStatus{bottom:175px}
+@media(max-width:700px){header{padding:10px;gap:6px}.brand b{font-size:16px}.brand small{font-size:8px}#now{display:none}#settingsToggle{margin-left:auto}#settings{right:10px;top:58px;width:min(340px,calc(100vw - 20px))}body #player,body.orbit #player,body.flow #player,body.fullkin #player{bottom:8px;width:calc(100vw - 20px)}#panel{padding:10px;gap:4px 10px}#panel>.row:last-child{gap:15px}body.orbit #deck{bottom:145px}body.orbit #queueNav{bottom:8px}body.orbit #queueStatus{bottom:0}#msg{bottom:140px}}@media(prefers-reduced-motion:reduce){body.flow #sky,body.flow #bg,body.flow #clock{transform:none!important}*{scroll-behavior:auto!important}}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=Inter:wght@200;400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
 <body class="paused">
 <header>
-  <strong id="now">Synced lyrics</strong>
-  <select id="style" aria-label="Lyrics style"><option value="stars">Stars</option><option value="orbit">Adaptive Orbit</option><option value="big">Kinetic Type</option><option value="fullkin">Fullscreen Kinetic</option><option value="flow">Cinematic Word Flow</option></select><span id="mixControls"><label for="intensity">FX</label><input id="intensity" type="range" min="0" max="100" value="65"><button id="cycle" aria-pressed="false">Auto mix</button></span>
-  <span id="setup"><input id="cid" placeholder="Spotify Client ID" aria-label="Spotify Client ID"><button id="login">Connect Spotify</button><button id="demo">Preview visuals</button></span>
+  <div class="brand"><b>LYRIC<span>SYNC</span></b><small>VISUAL STUDIO / 02</small></div><strong id="now" role="status">Ready to play</strong><button id="settingsToggle" aria-expanded="false" aria-controls="settings">Settings</button><button id="present" aria-pressed="false">Present</button>
+  <div id="settings" hidden><div class="sectionLabel">01 / VISUAL STYLE</div><select id="style" aria-label="Lyrics style"><option value="stars">Stars</option><option value="orbit">Adaptive Orbit</option><option value="big">Kinetic Type</option><option value="fullkin">Fullscreen Kinetic</option><option value="flow">Cinematic Word Flow</option></select><div class="sectionLabel">02 / MOTION</div><span id="mixControls"><label for="intensity">Intensity <output id="fxValue">65%</output></label><input id="intensity" type="range" min="0" max="100" value="65"><button id="cycle" aria-pressed="false">Auto mix</button></span>
+  <div class="sectionLabel">03 / CONNECTION</div><span id="setup"><input id="cid" placeholder="Spotify Client ID" aria-label="Spotify Client ID"><button id="login">Connect Spotify</button><button id="demo">Preview visuals</button></span>
   <span id="tools" hidden><label title="Set song tempo manually">BPM <input id="bpm" type="number" min="40" max="240" value="100" style="width:65px"></label> <button id="tap">Tap beat</button> <button id="early">Lyrics sooner</button> <button id="late">Lyrics later</button> <button id="out">Log out</button></span>
-</header>
+<p class="hint">Space: play / pause in preview · Esc: exit presentation</p></div></header><button id="exitPresent" hidden>Exit presentation</button>
 <img id="bg" alt=""><div class="glow" id="g1"></div><div class="glow" id="g2"></div>
 <canvas id="sky"></canvas>
 <div id="deck"><button id="vinyl" aria-label="Play or pause" title="Play or pause"><span id="record"><img id="label" alt=""></span></button><div id="queue" aria-label="Upcoming tracks"></div><div id="queueNav"><button id="queueBack" aria-label="Previous queue page">‹</button><span id="queuePage">Queue</span><button id="queueMore" aria-label="Next queue page">›</button></div><div id="queueStatus" role="status"></div></div>
 <aside id="player" hidden>
   <img id="art" alt="Album cover">
   <div id="panel">
-    <div id="title"></div><div id="artist"></div>
+    <div class="trackInfo"><img id="miniArt" alt=""><div><div id="title"></div><div id="artist"></div></div></div>
     <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Song position">
     <div class="row"><span id="at"></span><span id="len"></span></div>
     <div class="row">
@@ -163,7 +168,7 @@ body.fullkin #deck,body.fullkin #clock{display:none} body.fullkin #sky{z-index:2
   </div>
 </aside>
 <div id="clock"><div id="date"></div><div id="time"></div></div>
-<div id="msg">Connect Spotify, then play a song.</div>
+<div id="msg">Choose a visual style, connect Spotify or try the preview.</div>
 <script>
 const $ = id => document.getElementById(id);
 const SCOPE = 'user-read-playback-state user-modify-playback-state user-read-currently-playing';
@@ -220,12 +225,11 @@ const spot = i => ({
 const sky = $('sky'), c = sky.getContext('2d');
 function draw(now) {
   if(autoMix && playing){const group=Math.floor(Math.max(0,now)/(60000/Math.max(40,Number(bpmInput.value)||100)*16));if(group!==lastMix){lastMix=group;const opts=Array.from($('style').options);setStyle(opts[group%opts.length].value);}}
-  const dpr = devicePixelRatio || 1;
-  if (sky.width !== innerWidth * dpr || sky.height !== innerHeight * dpr) { sky.width = innerWidth * dpr; sky.height = innerHeight * dpr; }
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  if (sky.width !== Math.round(innerWidth * dpr) || sky.height !== Math.round(innerHeight * dpr)) { sky.width = Math.round(innerWidth * dpr); sky.height = Math.round(innerHeight * dpr); }
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   c.clearRect(0, 0, innerWidth, innerHeight);
-  let cur = -1;
-  while (cur + 1 < words.length && words[cur + 1].ms <= now) cur++;
+  const cur = lyricIndex(now, words);
   if ($('style').value === 'fullkin') return drawFullKinetic(now,cur);
   if ($('style').value === 'flow') { shakeScreen(now,cur); return drawWordFlow(now, cur); }
   if (document.body.classList.contains('big')) return drawBig(now, cur);
@@ -276,7 +280,15 @@ onpointermove = onpointerdown = () => {
   document.body.classList.remove('idle'); clearTimeout(idle);
   if (lines.length) idle = setTimeout(() => document.body.classList.add('idle'), 3000);
 };
-ondblclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+let previewActive=false, previewAt=0, previewStamp=0;
+function settings(open){$('settings').hidden=!open;$('settingsToggle').setAttribute('aria-expanded',String(open));}
+$('settingsToggle').onclick=()=>settings($('settings').hidden);
+function present(on){document.body.classList.toggle('present',on);$('present').setAttribute('aria-pressed',String(on));$('exitPresent').hidden=!on;settings(false);}
+$('present').onclick=()=>present(true);$('exitPresent').onclick=()=>present(false);
+ondblclick=e=>{if(e.target.closest('button,input,select,header,aside'))return;present(!document.body.classList.contains('present'));};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){present(false);settings(false);}if(e.code==='Space'&&previewActive&&!e.target.closest('button,input,select')){e.preventDefault();$('play').click();}});
+$('intensity').addEventListener('input',()=>{$('fxValue').value=$('intensity').value+'%';});
+
 
 const setStyle = v => { $('style').value = v; save('style', v); document.body.classList.toggle('motion',v==='motion'); document.body.classList.toggle('scrapbook',v==='scrapbook'); document.body.classList.toggle('fullkin',v==='fullkin'); document.body.classList.toggle('flow', v === 'flow'); document.body.classList.toggle('big', v === 'big'); document.body.classList.toggle('orbit', !['stars','big','fullkin'].includes(v)); };
 $('style').onchange = e => setStyle(e.target.value);
@@ -754,7 +766,7 @@ function showPlayer(d) {
   state = d; duration = d.item.duration_ms;
   $('player').hidden = false;
   const src = d.item.album.images[0]?.url;
-  if (src && $('art').src !== src) { $('art').src = $('bg').src = $('label').src = src; pickColors(src); }
+  if (src && $('art').src !== src) { $('miniArt').src = $('art').src = $('bg').src = $('label').src = src; pickColors(src); }
   document.body.classList.toggle('paused', !d.is_playing);
   $('title').textContent = d.item.name;
   $('artist').textContent = d.item.artists.map(a => a.name).join(', ');
@@ -826,7 +838,9 @@ function tick() {
     catch (e) { return say(e.message); }
   }
   if (load('scope') !== SCOPE) localStorage.removeItem('refresh');
-  $('demo').onclick=()=>{if(load('refresh'))return;lines=[{ms:0,text:'Drift into the light'},{ms:4000,text:'Let the colors carry us'},{ms:8000,text:'Beyond the quiet sky'}];words=toWords(lines);duration=12000;progress=0;stamp=performance.now();playing=true;$('msg').textContent='Visual preview · no audio';$('demo').disabled=true;function preview(){const at=(performance.now()-stamp)%duration;updateBeat(at);draw(at);requestAnimationFrame(preview);}preview();};
+  $('demo').onclick=()=>{if(load('refresh')||previewActive)return;previewActive=true;lines=[{ms:0,text:'Drift into the light'},{ms:4000,text:'Let the colors carry us'},{ms:8000,text:'Beyond the quiet sky'}];words=toWords(lines);duration=12000;playing=true;previewStamp=performance.now();$('msg').textContent='';$('now').textContent='Preview · no audio';$('player').hidden=false;$('title').textContent='Into the light';$('artist').textContent='LyricSync visual demo';$('len').textContent=time(duration);$('play').textContent='⏸︎';$('demo').disabled=true;settings(false);for(const id of ['shuffle','repeat'])$(id).disabled=true;function jump(ms){previewAt=(ms+duration)%duration;previewStamp=performance.now();}function current(){return (previewAt+(playing?performance.now()-previewStamp:0))%duration;} $('play').onclick=()=>{previewAt=current();previewStamp=performance.now();playing=!playing;$('play').textContent=playing?'⏸︎':'▶︎';document.body.classList.toggle('paused',!playing);};$('prev').onclick=()=>jump(0);$('next').onclick=()=>jump(current()+4000);$('seek').onchange=()=>{jump(Number($('seek').value)/1000*duration);dragging=false;};document.body.classList.remove('paused');function preview(){const at=current();if(!dragging){$('seek').value=at/duration*1000;$('at').textContent=time(at);}updateBeat(at);draw(at+offset);requestAnimationFrame(preview);}preview();};
+  $('fxValue').value=$('intensity').value+'%';
+  if (!load('refresh')) settings(true);
   if (load('refresh')) { $('setup').hidden = true; $('tools').hidden = false; say('Play a song in Spotify.'); poll(); tick(); }
 })();
 </script>

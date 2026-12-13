@@ -134,7 +134,7 @@ header select{max-width:190px} #intensity{width:75px;accent-color:var(--beat-col
 <body class="paused">
 <header>
   <strong id="now">Synced lyrics</strong>
-  <select id="style" aria-label="Lyrics style"><option value="orbit">Adaptive Orbit</option><option value="big">Kinetic Type</option><option value="scrap3d">Memory Film 3D</option><option value="motion3d">Dream Pop 3D</option><option value="chrome">Liquid Chrome</option><option value="aurora">Aurora Glass</option><option value="club">Warehouse / DJ</option><option value="prism">Prism Reactor 3D</option><option value="vhs">Analog Afterhours</option><option value="metro">Metro Editorial</option></select><span id="mixControls"><label for="intensity">FX</label><input id="intensity" type="range" min="0" max="100" value="65"><button id="cycle" aria-pressed="false">Auto mix</button></span>
+  <select id="style" aria-label="Lyrics style"><option value="stars">Stars</option><option value="orbit">Adaptive Orbit</option><option value="big">Kinetic Type</option><option value="scrap3d">Memory Film 3D</option><option value="motion3d">Dream Pop 3D</option><option value="chrome">Liquid Chrome</option><option value="aurora">Aurora Glass</option><option value="impact">Impact / Bass Type</option><option value="ribbon">Ribbon Rush</option><option value="echo">Echo Chamber 3D</option><option value="paper">Paper Cut Pop</option><option value="velocity">Velocity / Light Speed</option></select><span id="mixControls"><label for="intensity">FX</label><input id="intensity" type="range" min="0" max="100" value="65"><button id="cycle" aria-pressed="false">Auto mix</button></span>
   <span id="setup"><input id="cid" placeholder="Spotify Client ID" aria-label="Spotify Client ID"><button id="login">Connect Spotify</button><button id="demo">Preview visuals</button></span>
   <span id="tools" hidden><label title="Set song tempo manually">BPM <input id="bpm" type="number" min="40" max="240" value="100" style="width:65px"></label> <button id="tap">Tap beat</button> <button id="early">Lyrics sooner</button> <button id="late">Lyrics later</button> <button id="out">Log out</button></span>
 </header>
@@ -221,7 +221,7 @@ function draw(now) {
   let cur = -1;
   while (cur + 1 < words.length && words[cur + 1].ms <= now) cur++;
   if (document.body.classList.contains('big')) return drawBig(now, cur);
-  if (['club','prism','vhs','metro'].includes($('style').value)) return drawRemix(now,cur,$('style').value);
+  if (['impact','ribbon','echo','paper','velocity'].includes($('style').value)) return drawKinetic(now,cur,$('style').value);
   if (['chrome','aurora','tunnel','editorial','scrap3d','motion3d'].includes($('style').value)) return drawSpatial(now,cur,$('style').value);
   if ($('style').value === 'motion') return drawMotion(now, cur);
   if ($('style').value === 'scrapbook') return drawScrapbook(now, cur);
@@ -311,23 +311,30 @@ function drawMotion(now,cur){
 
 let autoMix=false,lastMix=-1;
 $('cycle').onclick=()=>{autoMix=!autoMix;$('cycle').setAttribute('aria-pressed',String(autoMix));$('cycle').textContent=autoMix?'Auto mix on':'Auto mix';lastMix=-1;};
-function drawRemix(now,cur,mode){
- const W=innerWidth,H=innerHeight,x=W*.5,y=H*(W<701?.39:.53),R=Math.min(W*.31,H*.25),p=reduced.matches?0:now/1000,fx=+$('intensity').value/100,b=beatPulse*fx,li=lyricIndex(now,lines),accent=beatColor;
- c.save();c.fillStyle='#090910';c.fillRect(0,0,W,H);c.translate(x,y);
- const glow=c.createRadialGradient(0,0,0,0,0,R*2.5);glow.addColorStop(0,mode==='club'?'#3b102b':mode==='vhs'?'#342418':'#182c45');glow.addColorStop(1,'#08090e');c.fillStyle=glow;c.fillRect(-W,-H,W*2,H*2);
- if(mode==='club'){
- c.strokeStyle=accent;c.lineWidth=1.4;
- for(let i=0;i<18;i++){let a=i*Math.PI/9+p*.13;c.globalAlpha=.10+b*.22;c.beginPath();c.moveTo(Math.cos(a)*R*.28,Math.sin(a)*R*.28);c.lineTo(Math.cos(a)*W,Math.sin(a)*H);c.stroke();}
- for(let i=0;i<72;i++){let a=i*Math.PI/36,h=R*(.05+fx*(.12+.35*b)*Math.abs(Math.sin(i*2.31+p*4)));c.globalAlpha=.75;c.lineWidth=3;c.beginPath();c.moveTo(Math.cos(a)*R,Math.sin(a)*R);c.lineTo(Math.cos(a)*(R+h),Math.sin(a)*(R+h));c.stroke();}
- }else if(mode==='prism'){
- const verts=[[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]];
- for(let k=0;k<5;k++){const a=p*.35+k*.23,pts=verts.map(([X,Y,Z])=>{let xx=X*Math.cos(a)-Z*Math.sin(a),zz=X*Math.sin(a)+Z*Math.cos(a),yy=Y*Math.cos(a*.7)-zz*Math.sin(a*.7);let f=3/(4+Y*Math.sin(a*.7)+zz*Math.cos(a*.7));return [xx*f*R*(.5+k*.17+b*.1),yy*f*R*(.5+k*.17+b*.1)]});c.strokeStyle=k%2?accent:'#8cf5ff';c.globalAlpha=.18+k*.13;c.lineWidth=1.5;for(const [i,j] of [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]]){c.beginPath();c.moveTo(...pts[i]);c.lineTo(...pts[j]);c.stroke();}}
- }else if(mode==='vhs'){
- c.fillStyle='#d8a46b';c.globalAlpha=.12;for(let i=0;i<100;i++)c.fillRect(-W/2, i*H/100-H/2, W,1);c.globalAlpha=.5;c.strokeStyle='#e6b87a';c.strokeRect(-R*1.5,-R*.9,R*3,R*1.8);c.font='12px monospace';c.fillText('PLAY  /  AFTERHOURS',-R*1.4,-R*.75);c.fillText('REC  '+time(now),R*.65,R*.78);
+function drawKinetic(now,cur,mode){
+ const W=innerWidth,H=innerHeight,m=W<=700,x=W*(m?.5:.49),y=H*(m?.39:.53),R=Math.min(W*.35,H*.24),p=reduced.matches?0:now/1000,fx=Number($('intensity').value)/100,b=beatPulse*fx,li=lyricIndex(now,lines);
+ const palettes={impact:['#100817','#ff477e','#ffcc75'],ribbon:['#09182b','#66e7ff','#bd91ff'],echo:['#100d23','#bda7ff','#ff86bd'],paper:['#f2e8d9','#e64e35','#234f9a'],velocity:['#050d18','#a3ffcb','#50a9ff']};
+ const [bg,a,z]=palettes[mode], accent=mode==='paper'?z:beatColor;
+ c.save();c.fillStyle=bg;c.fillRect(0,0,W,H);c.translate(x,y);
+ const g=c.createRadialGradient(Math.sin(p*.6)*R,Math.cos(p*.4)*R,0,0,0,R*2.7);g.addColorStop(0,a+'55');g.addColorStop(1,bg);c.fillStyle=g;c.fillRect(-W,-H,W*2,H*2);
+ if(mode==='impact'){
+ for(let k=0;k<8;k++){const q=(k/8+p*.28)%1,rr=R*(.3+q*2.4+b*.15);c.strokeStyle=k%2?a:z;c.globalAlpha=(1-q)*.45;c.lineWidth=2+8*b*(1-q);c.beginPath();c.roundRect(-rr*1.5,-rr*.65,rr*3,rr*1.3,rr*.15);c.stroke();}
+ }else if(mode==='ribbon'){
+ for(let k=0;k<12;k++){c.globalAlpha=.13+k*.025;c.strokeStyle=k%2?a:z;c.lineWidth=3+k*1.2;c.beginPath();for(let j=0;j<=120;j++){const u=j/120,xx=(u-.5)*W*1.4,yy=Math.sin(u*8+p*1.6+k*.16)*R*.45+Math.cos(u*15-p+k*.1)*R*.15+(k-6)*8; j?c.lineTo(xx,yy):c.moveTo(xx,yy);}c.stroke();}
+ }else if(mode==='echo'){
+ for(let k=12;k>=1;k--){const q=(k/12+p*.18)%1,rr=R*(.3+q*2.1);c.save();c.rotate(p*.12+q*.7);c.globalAlpha=(1-q)*.38;c.strokeStyle=k%2?a:z;c.lineWidth=2;c.strokeRect(-rr,-rr,rr*2,rr*2);c.restore();}
+ }else if(mode==='paper'){
+ for(let k=0;k<9;k++){c.save();c.rotate(k*.72+p*.13);c.translate(R*(1.1+.12*Math.sin(p+k)),0);c.fillStyle=k%2?a:z;c.globalAlpha=.8;c.shadowColor='#362a3844';c.shadowBlur=12;c.shadowOffsetY=8;c.beginPath();c.ellipse(0,0,R*.6,R*.19,0,0,Math.PI*2);c.fill();c.restore();}
  }else{
- c.rotate(-.10);c.fillStyle='#d9ff43';c.globalAlpha=.95;c.fillRect(-W*.48,-R*.38,W*.96,R*.76);c.fillStyle='#d9ff43';c.font='700 12px monospace';c.fillText('SOUND SYSTEM / '+String(Math.max(0,li)+1).padStart(2,'0'),-W*.42,-R*.55);c.rotate(.10);
+ for(let k=0;k<100;k++){const q=(rand(k)+p*.35)%1,ang=rand(k+200)*Math.PI*2,rr=R*(.15+q*q*4);c.globalAlpha=q*.65;c.strokeStyle=k%2?a:z;c.lineWidth=1+q*2;c.beginPath();c.moveTo(Math.cos(ang)*rr,Math.sin(ang)*rr);c.lineTo(Math.cos(ang)*(rr+q*R*(.3+b)),Math.sin(ang)*(rr+q*R*(.3+b)));c.stroke();}
  }
- c.globalAlpha=1;c.textAlign='center';c.textBaseline='middle';if(cur>=0){const word=words[cur].text,t=reduced.matches?1:ease((now-words[cur].ms)/260);let size=Math.min(W*.13,H*.16)*( .88+.12*t+b*.08);c.font=`900 ${size}px Inter,system-ui`;size*=Math.min(1,W*.78/Math.max(1,c.measureText(word).width));c.font=`900 ${size}px Inter,system-ui`;c.translate(0,(1-t)*12);if(mode==='prism'){for(let j=14;j>0;j--){c.fillStyle='#25465e';c.fillText(word,j*.7,j*.8);}}c.fillStyle=mode==='metro'?'#10140a':mode==='vhs'?'#ffe3b7':accent;c.shadowColor=accent;c.shadowBlur=mode==='metro'?0:12+b*15;c.fillText(word,0,0);c.shadowBlur=0;c.font='500 15px Inter,system-ui';c.fillStyle='#fff';c.globalAlpha=.75;c.fillText(lines[li]?.text||'',0,R*.65,W*.8);}
+ c.globalAlpha=1;c.textAlign='center';c.textBaseline='middle';
+ if(cur>=0){const word=words[cur].text,t=reduced.matches?1:ease((now-words[cur].ms)/240),size0=Math.min(W*.14,H*.17),size=size0*(.72+.28*t+b*.10);let fs=size;c.font=`900 ${fs}px Inter,system-ui`;fs*=Math.min(1,W*(m?.86:.64)/Math.max(1,c.measureText(word).width));c.font=`900 ${fs}px Inter,system-ui`;
+ c.save();c.translate(0,(1-t)*R*.22);c.rotate(reduced.matches?0:(1-t)*.12*(cur%2?1:-1));
+ if(mode==='echo'||mode==='impact'||mode==='paper'){for(let k=12;k>0;k--){c.fillStyle=mode==='paper'?'#bba997':a;c.globalAlpha=.18+k*.025;c.fillText(word,k*.65,k*.9);}}
+ c.globalAlpha=.25+.75*t;c.fillStyle=accent;c.shadowColor=mode==='paper'?'#0002':a;c.shadowBlur=mode==='paper'?3:12+b*20;c.fillText(word,0,0);c.restore();
+ c.globalAlpha=.8;c.fillStyle=mode==='paper'?'#25324a':'#fff';c.font=`500 ${Math.max(13,Math.min(22,W*.025))}px Inter,system-ui`;c.fillText(lines[li]?.text||'',0,R*.62,W*(m?.88:.65));
+ const next=words[cur+1];if(next){c.globalAlpha=.35;c.font='500 13px Inter,system-ui';c.fillText(next.text,0,R*.85,W*.6);}}
  c.restore();
 }
 

@@ -133,13 +133,14 @@ body.flow #deck{display:none}body.flow #bg[src]{display:block;filter:blur(10px) 
 body.flow { transform: translate3d(var(--shake-x,0px),var(--shake-y,0px),0) rotate(var(--shake-r,0deg)) scale(var(--shake-z,1)); transform-origin:50% 50%; }
 html { background:#0d0b0c; overflow:hidden; }
 @media(prefers-reduced-motion:reduce){body.flow{transform:none!important}}
+body.fullkin #deck,body.fullkin #clock{display:none} body.fullkin #sky{z-index:2}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=Inter:wght@200;400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
 <body class="paused">
 <header>
   <strong id="now">Synced lyrics</strong>
-  <select id="style" aria-label="Lyrics style"><option value="stars">Stars</option><option value="orbit">Adaptive Orbit</option><option value="big">Kinetic Type</option><option value="flow">Cinematic Word Flow</option></select><span id="mixControls"><label for="intensity">FX</label><input id="intensity" type="range" min="0" max="100" value="65"><button id="cycle" aria-pressed="false">Auto mix</button></span>
+  <select id="style" aria-label="Lyrics style"><option value="stars">Stars</option><option value="orbit">Adaptive Orbit</option><option value="big">Kinetic Type</option><option value="fullkin">Fullscreen Kinetic</option><option value="flow">Cinematic Word Flow</option></select><span id="mixControls"><label for="intensity">FX</label><input id="intensity" type="range" min="0" max="100" value="65"><button id="cycle" aria-pressed="false">Auto mix</button></span>
   <span id="setup"><input id="cid" placeholder="Spotify Client ID" aria-label="Spotify Client ID"><button id="login">Connect Spotify</button><button id="demo">Preview visuals</button></span>
   <span id="tools" hidden><label title="Set song tempo manually">BPM <input id="bpm" type="number" min="40" max="240" value="100" style="width:65px"></label> <button id="tap">Tap beat</button> <button id="early">Lyrics sooner</button> <button id="late">Lyrics later</button> <button id="out">Log out</button></span>
 </header>
@@ -225,6 +226,7 @@ function draw(now) {
   c.clearRect(0, 0, innerWidth, innerHeight);
   let cur = -1;
   while (cur + 1 < words.length && words[cur + 1].ms <= now) cur++;
+  if ($('style').value === 'fullkin') return drawFullKinetic(now,cur);
   if ($('style').value === 'flow') { shakeScreen(now,cur); return drawWordFlow(now, cur); }
   if (document.body.classList.contains('big')) return drawBig(now, cur);
   if (['impact','ribbon','echo','paper','velocity'].includes($('style').value)) return drawKinetic(now,cur,$('style').value);
@@ -276,7 +278,7 @@ onpointermove = onpointerdown = () => {
 };
 ondblclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
 
-const setStyle = v => { $('style').value = v; save('style', v); document.body.classList.toggle('motion',v==='motion'); document.body.classList.toggle('scrapbook',v==='scrapbook'); document.body.classList.toggle('flow', v === 'flow'); document.body.classList.toggle('big', v === 'big'); document.body.classList.toggle('orbit', !['stars','big'].includes(v)); };
+const setStyle = v => { $('style').value = v; save('style', v); document.body.classList.toggle('motion',v==='motion'); document.body.classList.toggle('scrapbook',v==='scrapbook'); document.body.classList.toggle('fullkin',v==='fullkin'); document.body.classList.toggle('flow', v === 'flow'); document.body.classList.toggle('big', v === 'big'); document.body.classList.toggle('orbit', !['stars','big','fullkin'].includes(v)); };
 $('style').onchange = e => setStyle(e.target.value);
 setStyle(Array.from($('style').options).some(o=>o.value===load('style')) ? load('style') : 'orbit');
 
@@ -442,6 +444,20 @@ function drawWordFlow(now,cur){
   if(!k&&!quiet){const trail=(1-p)*fx*.25;for(let j=5;j>0;j--){c.save();c.globalAlpha*=.055*trail;c.filter=`blur(${j*1.4*trail}px)`;c.fillText(text,-sign*j*base*.045*trail,j*base*.085*trail);c.restore();}c.filter=`blur(${trail*3}px)`;}
   c.shadowBlur=0;c.shadowColor="transparent";c.filter="none";c.fillText(text,0,0);c.restore();
  }
+ c.restore();
+}
+
+function drawFullKinetic(now,cur){
+ const W=innerWidth,H=innerHeight,quiet=reduced.matches,fx=quiet?0:Number($('intensity').value)/100,b=beatPulse*fx;
+ const t=quiet?0:now/1000,li=lyricIndex(now,lines),hue=((Math.max(0,li)*37)%360);
+ c.save(); const g=c.createRadialGradient(W*(.5+.2*Math.sin(t*.35)),H*.48,0,W*.5,H*.5,Math.max(W,H));
+ g.addColorStop(0,`hsl(${hue} 45% 19%)`);g.addColorStop(1,'#080910');c.fillStyle=g;c.fillRect(0,0,W,H);
+ for(let j=0;j<9;j++){const q=(j/9+t*.12)%1;c.strokeStyle=`hsla(${hue+40} 85% 70% / ${(1-q)*.12*fx})`;c.lineWidth=2+b*4;c.strokeRect(W*.5-W*q*.8,H*.5-H*q*.8,W*q*1.6,H*q*1.6);}
+ if(cur<0){c.restore();return;}
+ const age=Math.max(0,now-words[cur].ms),span=Math.max(90,(words[cur+1]?.ms??words[cur].ms+600)-words[cur].ms),u=quiet?1:Math.min(1,age/Math.min(420,span)),p=u*u*(3-2*u);
+ const slots=[ [.5,.57, .46, .94,1], [.25,.25,.19,.45,.78], [.76,.12,.12,.40,.48], [.78,.83,.10,.36,.28], [.20,.87,.07,.32,0] ];
+ c.textAlign='center';c.textBaseline='middle';
+ for(let k=4;k>=0;k--){const i=cur-k;if(i<0)continue;const a=slots[k? k-1:0],z=slots[k],v=a.map((n,j)=>n+(z[j]-n)*p);const word=words[i].text;let size=H*v[2]*(k?1:.78+.22*p+b*.035);c.font=`900 ${size}px Inter,system-ui,sans-serif`;size*=Math.min(1,W*v[3]/Math.max(1,c.measureText(word).width));c.font=`900 ${size}px Inter,system-ui,sans-serif`;c.save();c.translate(W*v[0],H*v[1]+(k?0:(1-p)*H*.08));c.rotate(quiet?0:(k?Math.sin(i*2)*.09*p:0));c.globalAlpha=v[4]*(k?1:p);c.fillStyle='#fff';c.strokeStyle=beatColor;c.lineJoin='round';c.lineWidth=Math.max(1,size*.012);c.shadowColor=beatColor;c.shadowBlur=k?0:Math.min(22,size*.08);c.strokeText(word,0,0);c.shadowBlur=0;c.fillText(word,0,0);c.restore();}
  c.restore();
 }
 

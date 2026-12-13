@@ -73,6 +73,16 @@ body.orbit #deck{display:block;z-index:2;pointer-events:none}
 body.idle header:focus-within{opacity:1}
 body.idle:has(#deck:hover){cursor:auto}
 @media(max-width:700px){body.orbit #deck{left:12px;right:12px;bottom:125px;width:auto;height:150px;background:#141414aa;border-radius:14px;backdrop-filter:blur(12px);padding:8px;pointer-events:auto}body.orbit #vinyl{left:8px;top:8px;width:52px;height:52px}#queue{position:absolute;left:68px;right:8px;top:8px;bottom:38px;overflow:auto}#queue button{position:static;transform:none!important;width:100%;height:36px}#queueNav{left:68px;bottom:7px}#queueStatus{bottom:285px}body.orbit #player{left:12px;right:12px;bottom:12px;width:auto}body.orbit #panel{margin:0;padding:8px}}
+
+#queue button{--angle:0deg;--radius:19vh;transform:rotate(var(--angle)) translateX(var(--radius));transition:transform .42s cubic-bezier(.2,.8,.2,1),opacity .35s,background .2s;touch-action:none}
+#queue button:hover{transform:rotate(var(--angle)) translateX(calc(var(--radius) + 12px));background:linear-gradient(90deg,#ffffff30,transparent)}
+#queue button img{transition:scale .25s,box-shadow .25s}
+#queue button:hover img,#queue button.selected img{scale:1.18;box-shadow:0 0 20px var(--c1,#ffd166)}
+#queue button.selected{opacity:1!important;background:#ffffff25;transform:rotate(var(--angle)) translateX(9vh) scale(1.12)}
+#queue button.exiting{opacity:0;pointer-events:none}
+#queueNav{touch-action:none} #vinyl{touch-action:none}
+@media(max-width:700px){#queue{touch-action:pan-y}#queue button{touch-action:pan-y}#queue button.selected{background:#ffffff40}}
+@media(prefers-reduced-motion:reduce){#queue button,#queue button img{transition:none!important}}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
 </head>
@@ -257,30 +267,54 @@ function pickColors(src) {
 }
 let upcoming = [], queuePage = 0, queueBusy = false, queueVersion = 0, queueSignature = '';
 const pageSize = 5;
-function renderQueue() {
-  const pages = Math.max(1, Math.ceil(upcoming.length / pageSize));
-  queuePage = Math.min(queuePage, pages - 1);
-  $('queuePage').textContent = upcoming.length ? `${queuePage + 1}/${pages}` : 'Queue empty';
-  $('queueBack').disabled = queueBusy || queuePage === 0;
-  $('queueMore').disabled = queueBusy || queuePage >= pages - 1;
-  $('queue').replaceChildren(...upcoming.slice(queuePage * pageSize, (queuePage + 1) * pageSize).map((t, i) => {
-    const row = document.createElement('button'), img = new Image(), name = document.createElement('span');
-    const src = (t.album?.images || t.images || []).at(-1)?.url;
-    if (src) img.src = src;
-    img.alt = ''; name.textContent = t.name;
-    row.title = t.name + ' — ' + (t.artists || []).map(a => a.name).join(', ');
-    row.setAttribute('aria-label', 'Skip to ' + row.title);
-    row.style.transform = `rotate(${-78 + i * 17}deg) translateX(19vh)`;
-    row.disabled = queueBusy;
-    row.onclick = () => skipTo(queuePage * pageSize + i, t);
-    row.append(img, name); return row;
-  }));
+let cursor = 0, selectedIndex = -1, nodes = new Map(), wheelAt = 0;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+function renderQueue(direction = 0) {
+  cursor = Math.max(0, Math.min(cursor, Math.max(0, upcoming.length-pageSize)));
+  $('queuePage').textContent = upcoming.length ? `${cursor+1}–${Math.min(cursor+pageSize,upcoming.length)} / ${upcoming.length}` : 'Queue empty';
+  $('queueBack').disabled = queueBusy || cursor === 0;
+  $('queueMore').disabled = queueBusy || cursor+pageSize >= upcoming.length;
+  for(const [index,row] of nodes){
+    if(index<cursor || index>=cursor+pageSize || row.dataset.uri!==upcoming[index]?.uri){
+      nodes.delete(index); row.classList.add('exiting'); row.disabled=true;
+      row.style.setProperty('--angle',direction<0?'12deg':'-100deg');
+      setTimeout(()=>row.remove(), reduced.matches?0:380);
+    }
+  }
+  upcoming.slice(cursor,cursor+pageSize).forEach((t,i)=>{
+    const index=cursor+i; let row=nodes.get(index);
+    const angle=-78+i*17;
+    if(!row){
+      row=document.createElement('button'); const img=new Image(), name=document.createElement('span');
+      const src=(t.album?.images||t.images||[]).at(-1)?.url; if(src)img.src=src;
+      img.alt=''; name.textContent=t.name; row.title=t.name+' — '+(t.artists||[]).map(a=>a.name).join(', ');
+      row.setAttribute('aria-label','Skip to '+row.title); row.dataset.uri=t.uri;
+      row.append(img,name); row.onclick=()=>{if(performance.now()>suppressClick)skipTo(index,t);};
+      nodes.set(index,row); $('queue').append(row);
+      if(!reduced.matches) row.animate(innerWidth>700?[
+        {transform:`rotate(${direction>0?12:direction<0?-100:angle}deg) translateX(${direction?19:5}vh) scale(.65)`,opacity:0},
+        {transform:`rotate(${angle}deg) translateX(19vh) scale(1)`,opacity:1}
+      ]:[{opacity:0,translate:'-15px 0'},{opacity:1,translate:'0 0'}],{duration:480,delay:direction?0:i*65,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'});
+    }
+    row.style.setProperty('--angle',angle+'deg'); row.style.order=i;
+    row.disabled=queueBusy; row.classList.toggle('selected',index===selectedIndex);
+  });
+  // Keep keyboard and mobile list order aligned with the visible arc.
+  for(const [index,row] of [...nodes].sort((a,b)=>a[0]-b[0])) if(innerWidth<=700) $('queue').append(row);
 }
-$('queueBack').onclick = () => { queuePage--; renderQueue(); };
-$('queueMore').onclick = () => { queuePage++; renderQueue(); };
-$('deck').addEventListener('wheel', e => { if (innerWidth <= 700 || queueBusy) return; e.preventDefault(); const next = Math.max(0, Math.min(Math.ceil(upcoming.length / pageSize)-1, queuePage + Math.sign(e.deltaY))); if(next !== queuePage){queuePage=next;renderQueue();} }, {passive:false});
+function rotateQueue(step){if(queueBusy)return;const next=Math.max(0,Math.min(Math.max(0,upcoming.length-pageSize),cursor+step));if(next!==cursor){cursor=next;renderQueue(Math.sign(step));}}
+$('queueBack').onclick=()=>rotateQueue(-1);
+$('queueMore').onclick=()=>rotateQueue(1);
+$('deck').addEventListener('wheel',e=>{if(innerWidth<=700||queueBusy)return;e.preventDefault();if(performance.now()-wheelAt<150)return;wheelAt=performance.now();rotateQueue(Math.sign(e.deltaY||e.deltaX));},{passive:false});
+let drag=null,suppressClick=0;
+const polar=e=>Math.atan2(e.clientY-innerHeight,e.clientX);
+$('deck').addEventListener('pointerdown',e=>{if(innerWidth<=700||queueBusy||e.button!==0||e.target.closest('#queueNav'))return;drag={id:e.pointerId,angle:polar(e),sum:0,x:e.clientX,y:e.clientY,moved:false};});
+window.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>8)drag.moved=true;if(!drag.moved)return;let a=polar(e),delta=a-drag.angle;drag.angle=a;drag.sum+=Math.atan2(Math.sin(delta),Math.cos(delta));while(Math.abs(drag.sum)>.22){const step=Math.sign(drag.sum);rotateQueue(-step);drag.sum-=step*.22;}suppressClick=performance.now()+400;});
+function endDrag(){if(drag?.moved)suppressClick=performance.now()+400;drag=null;}
+window.addEventListener('pointerup',endDrag);window.addEventListener('pointercancel',endDrag);
+$('queue').addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();rotateQueue(['ArrowUp','ArrowLeft'].includes(e.key)?-1:1);}});
 $('deck').addEventListener('dblclick', e => e.stopPropagation());
-$('vinyl').onclick = () => $('play').click();
+$('vinyl').onclick = () => {if(performance.now()>suppressClick) $('play').click();};
 async function loadQueue() {
   if (queueBusy) return;
   const version = ++queueVersion;
@@ -290,13 +324,14 @@ async function loadQueue() {
   const list = (await r.json()).queue || [];
   if (version !== queueVersion || queueBusy) return;
   const signature = JSON.stringify(list.map(t => t.uri));
-  if(signature !== queueSignature){ upcoming = list; queueSignature = signature; queuePage = 0; renderQueue(); }
+  if(signature !== queueSignature){ upcoming = list; queueSignature = signature; cursor = 0; renderQueue(); }
   $('queueStatus').textContent = '';
 }
 async function skipTo(index, target) {
   if(queueBusy || !target.uri) return;
   if(index > 0 && !confirm(`Skip ${index + 1} tracks to ${target.name}?`)) return;
-  queueBusy = true; ++queueVersion; renderQueue();
+  queueBusy = true; selectedIndex=index; ++queueVersion; renderQueue();
+  if(!reduced.matches) await new Promise(resolve=>setTimeout(resolve,420));
   $('queueStatus').textContent = 'Skipping to ' + target.name + '…';
   try {
     const headers = {Authorization:'Bearer '+load('access')};
@@ -311,7 +346,7 @@ async function skipTo(index, target) {
     }
     $('queueStatus').textContent = 'Skip requested';
   } catch(e){ $('queueStatus').textContent=e.message; }
-  finally {queueBusy=false; renderQueue(); setTimeout(()=>loadQueue().catch(()=>{}),1200);}
+  finally {queueBusy=false; selectedIndex=-1; renderQueue(); setTimeout(()=>loadQueue().catch(()=>{}),1200);}
 }
 renderQueue();
 

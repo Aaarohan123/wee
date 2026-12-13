@@ -5,19 +5,26 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Synced lyrics</title>
 <style>
-:root{color-scheme:light dark;--bg:#f1f0fb;--fg:#1b1640;--dim:#1b164055;--hi:#5b2be0}
-@media(prefers-color-scheme:dark){:root{--bg:#140f2e;--fg:#f4f1ff;--dim:#f4f1ff45;--hi:#ffd166}}
-body{margin:0;background:var(--bg);color:var(--fg);font-family:"Trebuchet MS",system-ui,sans-serif}
-header{position:fixed;inset:0 0 auto;background:var(--bg);padding:14px 6vw;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+body{margin:0;height:100vh;overflow:hidden;color:#f3dcc0;font-family:system-ui,sans-serif;background:#0d0b0c;box-shadow:none}
+.glow{position:fixed;border-radius:50%;filter:blur(70px);animation:drift 14s ease-in-out infinite alternate}
+#g1{width:42vw;height:55vh;left:28vw;top:-8vh;background:#b83c0b99}
+#g2{width:34vw;height:40vh;left:40vw;top:55vh;background:#8a2a0877;animation-delay:-7s}
+@keyframes drift{to{transform:translate(9vw,6vh) scale(1.2)}}
+@media(prefers-reduced-motion:reduce){.glow{animation:none}}
+canvas{position:fixed;inset:0;width:100vw;height:100vh}
+#clock{position:fixed;top:11vh;width:100%;text-align:center;font-family:"Instrument Serif",Georgia,serif;pointer-events:none}
+#date{font-size:2.4vh}#time{font-size:13vh;font-style:italic;line-height:1}
+#msg{position:fixed;bottom:12vh;width:100%;text-align:center;opacity:.7}
+header{position:fixed;top:0;left:0;right:0;z-index:2;padding:12px 4vw;display:flex;gap:10px;align-items:center;flex-wrap:wrap;transition:opacity .4s;font-size:14px}
+body.idle header{opacity:0}
+body.idle{cursor:none}
 #now{margin-right:auto}
-input,button{font:inherit;padding:8px 12px;border-radius:8px;border:1px solid var(--dim);background:transparent;color:inherit}
+input,button{font:inherit;padding:6px 10px;border-radius:8px;border:1px solid #f3dcc055;background:#0d0b0c99;color:inherit}
 button{cursor:pointer}
-main{padding:45vh 6vw}
-p{font-size:clamp(1.5rem,4.5vw,3rem);font-weight:700;line-height:1.25;margin:.6em 0;color:var(--dim);transition:color .2s}
-p.on{color:var(--hi)}
 [hidden]{display:none!important}
 #setup{display:flex;gap:10px;flex-wrap:wrap}
 </style>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
 </head>
 <body>
 <header>
@@ -25,13 +32,16 @@ p.on{color:var(--hi)}
   <span id="setup"><input id="cid" placeholder="Spotify Client ID" aria-label="Spotify Client ID"><button id="login">Connect Spotify</button></span>
   <span id="tools" hidden><button id="early">Lyrics sooner</button> <button id="late">Lyrics later</button> <button id="out">Log out</button></span>
 </header>
-<main id="lyrics"><p>Connect Spotify, then play a song.</p></main>
+<div class="glow" id="g1"></div><div class="glow" id="g2"></div>
+<canvas id="sky"></canvas>
+<div id="clock"><div id="date"></div><div id="time"></div></div>
+<div id="msg">Connect Spotify, then play a song.</div>
 <script>
 const $ = id => document.getElementById(id);
 const redirect = location.origin + location.pathname;
 const load = k => localStorage.getItem(k);
 const save = (k, v) => localStorage.setItem(k, v);
-let track = null, lines = [], active = -1, progress = 0, stamp = 0, playing = false, offset = 0;
+let track = null, lines = [], words = [], progress = 0, stamp = 0, playing = false, offset = 0;
 
 const b64 = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
 
@@ -60,11 +70,72 @@ async function getToken(params) {
   if (d.refresh_token) save('refresh', d.refresh_token);
 }
 
-function say(text) { lines = []; active = -1; show([text]); }
-function show(texts) {
-  $('lyrics').replaceChildren(...texts.map(t => Object.assign(document.createElement('p'), { textContent: t || '♪' })));
-  scrollTo(0, 0);
+function say(text) { lines = []; words = []; $('msg').textContent = text; }
+
+// LRCLIB times whole lines, so each word's time is estimated from its length.
+function toWords(ls) {
+  return ls.flatMap((l, i) => {
+    const parts = l.text.split(/\s+/).filter(Boolean);
+    const span = Math.min((ls[i + 1]?.ms ?? l.ms + 4000) - l.ms, parts.length * 600);
+    const total = parts.join('').length + parts.length;
+    let used = 0;
+    return parts.map(text => { const ms = l.ms + span * used / total; used += text.length + 1; return { ms, text }; });
+  });
 }
+// Fixed pseudo-random spot per word, so the constellation stays put.
+const rand = n => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
+const spot = i => ({
+  x: innerWidth * (.5 + .29 * Math.sin(i * .9) + (rand(i) - .5) * .12),
+  y: innerHeight * (.6 + (rand(i + 99) - .5) * .36) });
+
+const sky = $('sky'), c = sky.getContext('2d');
+function draw(now) {
+  const dpr = devicePixelRatio || 1;
+  if (sky.width !== innerWidth * dpr || sky.height !== innerHeight * dpr) { sky.width = innerWidth * dpr; sky.height = innerHeight * dpr; }
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.clearRect(0, 0, innerWidth, innerHeight);
+  let cur = -1;
+  while (cur + 1 < words.length && words[cur + 1].ms <= now) cur++;
+  const first = Math.max(0, cur - 15);
+  c.textAlign = 'center'; c.lineWidth = 1;
+  for (let i = first; i <= cur; i++) {
+    const p = spot(i), age = (cur - i) / 16, on = i === cur;
+    c.globalAlpha = 1 - age * .8;
+    c.strokeStyle = '#e8b989';
+    for (const back of [1, 3]) if (i - back >= first) {
+      const q = spot(i - back);
+      c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(q.x, q.y); c.stroke();
+    }
+    c.fillStyle = on ? '#ffe9a0' : '#f3dcc0';
+    c.beginPath(); c.arc(p.x, p.y, 2.5, 0, 7); c.fill();
+    const grow = on ? Math.min(1, (now - words[i].ms) / 180) : 0;
+    c.font = `${on ? 700 : 500} ${on ? 16 + grow * Math.max(18, innerWidth * .022) : 14}px system-ui`;
+    c.shadowColor = '#ffb52e'; c.shadowBlur = on ? 18 : 0;
+    c.fillText(words[i].text, p.x, p.y + (on ? 52 : 20));
+    if (on) {
+      c.strokeStyle = '#ffe9a0';
+      c.beginPath(); c.arc(p.x, p.y, 16, 0, 7); c.stroke();
+      c.beginPath(); c.moveTo(p.x, p.y - 12);
+      for (const [dx, dy] of [[12, 0], [0, 12], [-12, 0], [0, -12]]) c.quadraticCurveTo(p.x, p.y, p.x + dx, p.y + dy);
+      c.fill();
+    }
+    c.shadowBlur = 0;
+  }
+  c.globalAlpha = 1;
+}
+
+function clock() {
+  const d = new Date();
+  $('date').textContent = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  $('time').textContent = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+}
+clock(); setInterval(clock, 1000);
+let idle;
+onpointermove = onpointerdown = () => {
+  document.body.classList.remove('idle'); clearTimeout(idle);
+  if (lines.length) idle = setTimeout(() => document.body.classList.add('idle'), 3000);
+};
+ondblclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
 
 async function findLyrics(item) {
   const q = { track_name: item.name, artist_name: item.artists[0].name };
@@ -87,8 +158,8 @@ async function changeTrack(item) {
     if (d?.syncedLyrics) {
       const parsed = d.syncedLyrics.split('\n').map(l => l.match(/^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)/)).filter(Boolean);
       lines = parsed.map(m => ({ ms: (+m[1] * 60 + +m[2]) * 1000, text: m[3] }));
-      active = -1; show(lines.map(l => l.text));
-    } else if (d?.plainLyrics) { say('No timed version. Plain lyrics:'); show(d.plainLyrics.split('\n')); }
+      words = toWords(lines); $('msg').textContent = '';
+    } else if (d?.plainLyrics) say('This song has no timed lyrics.');
     else say(d?.instrumental ? 'Instrumental track.' : 'No lyrics found for this song.');
   } catch { if (track === item.id) { say('Could not load lyrics. Retrying…'); track = null; } }
 }
@@ -116,18 +187,7 @@ async function poll() {
 }
 
 function tick() {
-  if (lines.length) {
-    const now = progress + (playing ? performance.now() - stamp : 0) + offset;
-    let i = -1;
-    while (i + 1 < lines.length && lines[i + 1].ms <= now) i++;
-    if (i !== active) {
-      const ps = $('lyrics').children;
-      ps[active]?.classList.remove('on');
-      active = i;
-      ps[i]?.classList.add('on');
-      ps[Math.max(i, 0)].scrollIntoView({ block: 'center', behavior: 'smooth' });
-    }
-  }
+  draw(progress + (playing ? performance.now() - stamp : 0) + offset);
   requestAnimationFrame(tick);
 }
 

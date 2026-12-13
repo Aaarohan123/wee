@@ -150,6 +150,16 @@ header button:hover,#panel button:hover,#settings select:hover{transform:transla
 #settings:not([hidden]){animation:pop .35s cubic-bezier(.2,.8,.2,1)}
 @keyframes pop{from{opacity:0;transform:translateY(-12px) scale(.96)}}
 @media(prefers-reduced-motion:reduce){#settings{animation:none!important}header button,#panel button{transition:none}}
+
+#bloom{display:none}
+body.fast #panel,body.fast #settings{backdrop-filter:none}
+body.fast .glow{display:none}
+body.fast #bg{filter:brightness(.4)!important;animation:none!important}
+#lyricList{position:fixed;right:16px;top:70px;bottom:150px;width:min(330px,calc(100vw - 32px));overflow:auto;z-index:15;display:flex;flex-direction:column;gap:4px;padding:12px;border-radius:18px;background:#12131cf2;border:1px solid #ffffff24}
+#lyricList button{text-align:left;border:0;background:none;color:#ffffff80;font-size:15px;line-height:1.4;flex:none}
+#lyricList button:hover{background:#ffffff14;color:#fff}
+#lyricList button.on{color:#fff;background:#ffffff1f;font-weight:700}
+body.present #lyricList{display:none}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Lilita+One&family=Inter:wght@200;400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
@@ -182,6 +192,7 @@ header button:hover,#panel button:hover,#settings select:hover{transform:transla
 <div id="msg">Choose a visual style, connect Spotify or try the preview.</div>
 <script>
 const $ = id => document.getElementById(id);
+let RES = 1;
 const SCOPE = 'user-read-playback-state user-modify-playback-state user-read-currently-playing';
 const redirect = location.origin + location.pathname;
 const load = k => localStorage.getItem(k);
@@ -265,13 +276,13 @@ function fluidInk(text,x,y,size,focus,blur){
  const fx=reduced.matches?0:Number($('intensity').value)/100;
  c.save();c.shadowBlur=0;c.lineJoin='round';
  if(fx*focus>.01){c.save();c.strokeStyle=c.fillStyle;c.shadowColor=beatColor;c.shadowBlur=22*fx*focus;c.lineWidth=Math.max(1,size*.018);c.globalAlpha*=focus*.75;c.strokeText(text,x,y);c.restore();}
- if(fx*blur>.05){c.save();c.globalAlpha*=.16;c.filter=`blur(${Math.min(5,blur*fx)}px)`;c.fillText(text,x,y+size*.09);c.restore();}
- c.filter=fx?`blur(${Math.min(2.5,blur*fx*.45)}px)`:'none';c.fillText(text,x,y);c.restore();
+ 
+ c.fillText(text,x,y);c.restore();
 }
 
 function draw(now) {
   if(autoMix && playing){const group=Math.floor(Math.max(0,now)/(60000/Math.max(40,Number(bpmInput.value)||100)*16));if(group!==lastMix){lastMix=group;const opts=Array.from($('style').options);setStyle(opts[group%opts.length].value);}}
-  const dpr = Math.min(2, devicePixelRatio || 1);
+  const dpr = Math.min(RES, devicePixelRatio || 1);
   if (sky.width !== Math.round(innerWidth * dpr) || sky.height !== Math.round(innerHeight * dpr)) { sky.width = Math.round(innerWidth * dpr); sky.height = Math.round(innerHeight * dpr); }
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   c.clearRect(0, 0, innerWidth, innerHeight);
@@ -512,35 +523,49 @@ function drawFullKinetic(now,cur){
  c.restore();
 }
 
+// Kinetic type: letters spring in, and each lyric line uses a different transition.
 function drawBig(now, cur) {
-  if(cur<0)return;
-  const W=innerWidth,H=innerHeight,quiet=reduced.matches;
-  const big=Math.min(W*.15,H*.20)*lyricScale(), room=W*.9;
-  const fx=quiet?0:Number($('intensity').value)/100;
-  const smooth=silky;
-  const sizes=[1,.46,.30,.20,.14,.10], alphas=[1,.70,.38,.16,.06,0], rise=[0,.85,1.35,1.7,2,2.3];
-  const pose=(k,i)=>{if(k<0)return [.68,0,-.30,0,0,5];k=Math.min(k,5);return [sizes[k],alphas[k],rise[k],k?(rand(i)-.5)*1.6:0,k?(rand(i+77)-.5)*.12:0,k*1.05];};
-  c.save();c.textAlign='center';c.textBaseline='middle';
-  for(let i=Math.max(0,cur-10);i<=cur;i++){
-    let v=pose(-1,i);
-    for(let j=i;j<=cur;j++){
-      const gap=Math.max(70,(words[j+1]?.ms??words[j].ms+650)-words[j].ms);
-      const duration=Math.max(80,Math.min(850,gap*.92*layout.motionSpeed/100));
-      const end=j<cur?words[j+1].ms:now;
-      const u=quiet?1:smooth((end-words[j].ms)/duration);
-      const target=pose(j-i,i);v=v.map((n,k)=>n+(target[k]-n)*u);
-    }
-    if(v[1]<.008)continue;
-    const text=words[i].text;let size=big*v[0];
-    c.font=`800 ${size}px system-ui`;size*=Math.min(1,room/Math.max(1,c.measureText(text).width));c.font=`800 ${size}px system-ui`;
-    const half=c.measureText(text).width/2, x=Math.max(half+W*.025,Math.min(W-half-W*.025,W*.5+v[3]*big));
-    c.save();c.translate(x,H*layout.lyricY/100-v[2]*big);c.rotate(quiet?0:v[4]);
-    c.globalAlpha=v[1];c.fillStyle=lyricInk();
-    const glow=fx*24*v[0]*v[1];
-    if(glow>0){c.save();c.shadowColor=lyricInk();c.shadowBlur=glow;c.strokeStyle=lyricInk();c.lineWidth=Math.max(1,size*.018);c.globalAlpha*=.65;c.strokeText(text,0,0);c.restore();}
-    if(fx>0&&v[5]>.15){c.save();c.globalAlpha*=.22;c.filter=`blur(${Math.min(6,v[5]*fx)}px)`;c.fillText(text,0,big*.035);c.restore();}
-    c.filter=quiet?'none':`blur(${Math.min(2.8,v[5]*fx*.48)}px)`;c.fillText(text,0,0);c.restore();
+  if (cur < 0) return;
+  const W = innerWidth, H = innerHeight, y = H * layout.lyricY / 100, quiet = reduced.matches;
+  const fx = quiet ? 0 : Number($('intensity').value) / 100;
+  const big = Math.min(W * .15, H * .2) * lyricScale();
+  const kind = Math.max(0, lyricIndex(now, lines)) % 5;
+  const spring = x => x <= 0 ? 0 : x >= 1 ? 1 : 1 - Math.exp(-6 * x) * Math.cos(9 * x);
+  const age = quiet ? 1e4 : now - words[cur].ms, dur = 420 * layout.motionSpeed / 100;
+  const t = quiet ? 1 : silky(age / dur);
+  const fit = (str, size, max) => { c.font = `900 ${size}px Inter,system-ui`; const s = size * Math.min(1, max / Math.max(1, c.measureText(str).width)); c.font = `900 ${s}px Inter,system-ui`; return s; };
+  c.save(); c.textAlign = 'center'; c.textBaseline = 'middle';
+  // Earlier words glide up and shrink.
+  for (let back = 3; back >= 1; back--) {
+    const i = cur - back;
+    if (i < 0) continue;
+    const k = back - 1 + t, size = fit(words[i].text, big * Math.max(.14, 1 / (1 + k * 1.25)), W * .8);
+    c.globalAlpha = Math.max(0, .75 - k * .22); c.fillStyle = '#fff';
+    c.fillText(words[i].text, W / 2 + Math.sin(i * 2.4) * big * .7 * Math.min(1, k), y - big * .7 * k - size * .2);
   }
+  // Ring shockwave on the beat of each new word.
+  if (age < 600 && fx) {
+    c.strokeStyle = beatColor; c.lineWidth = 6 * (1 - age / 600); c.globalAlpha = (1 - age / 600) * .6 * fx;
+    c.beginPath(); c.ellipse(W / 2, y, big * (.5 + age / 150), big * (.25 + age / 300), 0, 0, 7); c.stroke();
+  }
+  const str = words[cur].text.toUpperCase(), size = fit(str, big * (1 + beatPulse * .06 * fx), W * .88);
+  const chars = [...str], widths = chars.map(ch => c.measureText(ch).width);
+  let x = W / 2 - widths.reduce((a, b) => a + b, 0) / 2;
+  const stagger = Math.min(35, 160 / chars.length);
+  chars.forEach((ch, i) => {
+    const p = quiet ? 1 : spring((age - i * stagger) / dur), q = 1 - p, side = i % 2 ? 1 : -1;
+    c.save(); c.translate(x + widths[i] / 2, y); x += widths[i];
+    if (kind === 0) c.translate(0, q * size);                       // rise
+    if (kind === 1) c.scale(1 + q * 1.8, 1 + q * 1.8);              // punch in
+    if (kind === 2) c.scale(1, Math.max(.02, p));                   // flip
+    if (kind === 3) { c.translate(0, q * size * side); c.rotate(q * side * .9); } // twist
+    if (kind === 4) c.translate(q * W * .35 * side, 0);             // split
+    const alpha = Math.max(0, Math.min(1, p * 1.5));
+    if (fx && p < .9) { c.globalAlpha = alpha * .35; c.fillStyle = colors[0]; c.fillText(ch, -q * size * .18, q * size * .18); }
+    c.globalAlpha = alpha; c.fillStyle = lyricInk(); c.shadowColor = beatColor; c.shadowBlur = 14 * fx; c.fillText(ch, 0, 0);
+    c.restore();
+  });
+  c.globalAlpha = t; c.fillStyle = beatColor; c.fillRect(W / 2 - big * .6 * t, y + size * .62, big * 1.2 * t, 4);
   c.restore();
 }
 
@@ -553,6 +578,7 @@ $('tap').onclick=()=>{const t=performance.now();if(taps.length&&t-taps.at(-1)>18
 function lyricIndex(at, items){
  let lo=0,hi=items.length; while(lo<hi){const mid=(lo+hi)>>>1;if(items[mid].ms<=at)lo=mid+1;else hi=mid;}return lo-1;
 }
+let styledAt=0;
 function updateBeat(at){
  const period=60000/Math.max(40,Math.min(240,Number(bpmInput.value)||100));
  const phase=(at-beatAnchor)/period, frac=phase-Math.floor(phase);
@@ -563,6 +589,7 @@ function updateBeat(at){
  const mix=reduced.matches?0:(1-Math.cos(phase*Math.PI + Math.max(0,li)*1.2))/2;
  const rgb=beatPalette[0].map((v,i)=>Math.min(255,Math.round((v*(1-mix)+beatPalette[1][i]*mix)*.48+132+beatPulse*20)));
  beatColor=`rgb(${rgb.join(',')})`;
+ if(performance.now()-styledAt<80)return;styledAt=performance.now();
  const st=document.body.style;st.setProperty('--beat-color',beatColor);st.setProperty('--beat-glow',`rgba(${rgb.join(',')},${.18+beatPulse*.24})`);st.setProperty('--beat-pulse',beatPulse);st.setProperty('--c1',beatColor);st.setProperty('--seek-fill',`${Math.max(0,Math.min(100,Number($('seek').value)/10))}%`);
 }
 function pickColors(src) {
@@ -1121,7 +1148,7 @@ function tick() {
         const group = Math.floor(Math.max(0, now) / (60000 / Math.max(40, Number(bpmInput.value) || 100) * 16));
         if (group !== lastMix) { lastMix = group; setStyle(select.options[group % select.options.length].value); }
       }
-      const dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight;
+      const dpr = Math.min(RES, devicePixelRatio || 1), W = innerWidth, H = innerHeight;
       if (sky.width !== Math.round(W * dpr) || sky.height !== Math.round(H * dpr)) { sky.width = Math.round(W * dpr); sky.height = Math.round(H * dpr); }
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
       c.fillStyle = '#090a12'; c.fillRect(0, 0, W, H);
@@ -1172,11 +1199,11 @@ function tick() {
     b.clearRect(0, 0, bloom.width, bloom.height); f.clearRect(0, 0, W, H);
     bloom.style.opacity = ($('style').value === 'paper' ? 0 : 1) * power * (.35 + beatPulse * .25);
     if (!power) return;
-    if (sky.width) b.drawImage(sky, 0, 0, bloom.width, bloom.height);
+    
     const cur = lyricIndex(now, words), li = lyricIndex(now, lines);
     if (cur !== lastWord && cur >= 0) {
       const p = $('style').value === 'stars' ? spot(cur) : { x: W / 2, y: H * layout.lyricY / 100 };
-      for (let i = 0; i < 24 * power; i++) {
+      for (let i = 0; i < (RES === 1 ? 10 : 24) * power; i++) {
         const a = Math.random() * 7, v = 60 + Math.random() * 240;
         sparks.push({ x: p.x, y: p.y, vx: Math.cos(a) * v * 1.6, vy: Math.sin(a) * v * .7, life: 1 });
       }
@@ -1211,6 +1238,65 @@ function tick() {
       if (!reduced.matches) el.animate(enter, { duration: 650, easing: 'cubic-bezier(.2,.8,.2,1)' });
     }).observe(el, { childList: true, attributes: true, attributeFilter: ['src'] });
   }
+})();
+</script>
+<script>
+// Speed settings, "lines at a time" and a clickable lyric list.
+(() => {
+  const group = (label, html) => { const d = document.createElement('label'); d.innerHTML = label + html; $('customLayout').prepend(d); };
+  group('Performance', '<select id="perf"><option value="smooth">Smooth (recommended)</option><option value="max">Best quality</option></select>');
+  group('Lines at a time', '<select id="count"><option value="0">Style animation</option><option value="1">1 line</option><option value="3">3 lines</option><option value="5">5 lines</option></select>');
+  $('count').value = load('count') || '0'; $('count').onchange = () => save('count', $('count').value);
+  const setPerf = () => { save('perf', $('perf').value); RES = $('perf').value === 'max' ? 2 : 1; document.body.classList.toggle('fast', RES === 1); };
+  $('perf').value = load('perf') || 'smooth'; $('perf').onchange = setPerf; setPerf();
+
+  // Canvas shadows are the slowest part of drawing, so limit them.
+  const blur = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'shadowBlur');
+  Object.defineProperty(c, 'shadowBlur', { get() { return blur.get.call(c); }, set(v) { blur.set.call(c, Math.min(v, RES === 1 ? 6 : 24)); } });
+
+  const open = document.createElement('button'), panel = document.createElement('nav');
+  open.textContent = 'Lyrics'; $('present').before(open);
+  panel.id = 'lyricList'; panel.hidden = true; document.body.append(panel);
+  open.onclick = () => { panel.hidden = !panel.hidden; marked = -2; };
+  let built = null, marked = -2, scroll = 0, last = performance.now();
+  function list(now) {
+    if (built !== lines) {
+      built = lines; marked = -2;
+      panel.replaceChildren(...lines.map(l => {
+        const b = document.createElement('button'); b.textContent = l.text || '♪';
+        b.onclick = () => { $('seek').value = Math.ceil(Math.max(0, l.ms - offset) / duration * 1000); $('seek').onchange?.(); };
+        return b;
+      }));
+    }
+    const li = lyricIndex(now, lines);
+    if (panel.hidden || li === marked) return;
+    panel.querySelector('.on')?.classList.remove('on');
+    const row = panel.children[li]; marked = li;
+    if (row) { row.classList.add('on'); panel.scrollTo({ top: row.offsetTop - panel.clientHeight / 2, behavior: 'smooth' }); }
+  }
+
+  const inner = draw;
+  draw = now => {
+    list(now);
+    const n = Number($('count').value), t = performance.now(), dt = Math.min(64, t - last); last = t;
+    if (!n) return inner(now);
+    const W = innerWidth, H = innerHeight, dpr = Math.min(RES, devicePixelRatio || 1);
+    if (sky.width !== Math.round(W * dpr) || sky.height !== Math.round(H * dpr)) { sky.width = Math.round(W * dpr); sky.height = Math.round(H * dpr); }
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+    const li = lyricIndex(now, lines), size = Math.min(W * .055, H * .07) * lyricScale();
+    scroll = Math.abs(li - scroll) > 4 ? li : scroll + (li - scroll) * (1 - Math.exp(-dt / 140));
+    c.save(); c.textAlign = 'center'; c.textBaseline = 'middle';
+    const half = (n - 1) / 2;
+    for (let i = Math.max(0, li - half - 1); i <= Math.min(lines.length - 1, li + half + 1); i++) {
+      const d = i - scroll, near = Math.max(0, 1 - Math.abs(d)), fade = Math.max(0, Math.min(1, half + 1 - Math.abs(d)));
+      let s = size * (.72 + .28 * near);
+      c.font = `800 ${s}px Inter,system-ui`; s *= Math.min(1, W * .9 / Math.max(1, c.measureText(lines[i].text).width)); c.font = `800 ${s}px Inter,system-ui`;
+      c.globalAlpha = fade * (.3 + .7 * near); c.fillStyle = i === li ? lyricInk() : '#fff';
+      c.shadowColor = beatColor; c.shadowBlur = i === li ? 14 : 0;
+      c.fillText(lines[i].text, W / 2, H * layout.lyricY / 100 + d * size * 1.6);
+    }
+    c.restore();
+  };
 })();
 </script>
 </body>
